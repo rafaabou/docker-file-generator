@@ -151,6 +151,14 @@ Service projects are here:
 
 ## 2. Generate Dockerfiles
 
+There are two ways to generate: the **Bash wrapper** (normal entry point,
+keeps working for every project) and the **Python CLI** (same generator,
+direct Click interface). Both produce the same files because the wrapper
+routes to the Python plugins for the same 15 targets; the Bash renderer
+behind `legacy/` is only used for the paths that are not migrated yet.
+
+### 2a. Bash wrapper (recommended starting point)
+
 Open a terminal and change to your project:
 
 ```bash
@@ -200,6 +208,49 @@ Dockerfile-2
 
 `Dockerfile-2` appears only when the project has usable release metadata.
 `Dockerfile-1` is the normal production source-build path.
+
+### 2b. Python CLI (same generator, richer tooling)
+
+From the project root, run the same generation through the Click CLI:
+
+```bash
+cd /home/antix/explain
+python3 -m docker_file_generator generate /path/to/your/project --no-dockerfile-2 --fast
+```
+
+Preview only, without writing files:
+
+```bash
+python3 -m docker_file_generator generate /path/to/your/project --dry-run --no-dockerfile-2 --fast
+```
+
+Validate configuration before generating:
+
+```bash
+python3 -m docker_file_generator validate /path/to/your/project
+python3 -m docker_file_generator validate /path/to/your/project --print-config
+```
+
+See which renderer will be used and why:
+
+```bash
+python3 -m docker_file_generator route /path/to/your/project
+```
+
+Flags map to the Bash wrapper: `--fast` skips docker/hadolint checks,
+`--no-dockerfile-2` skips the release variant, `--compose` / `--check` /
+`--all` still run through the wrapper's Bash fallback.
+
+### Choosing between them
+
+| Use the wrapper when | Use the Python CLI when |
+| --- | --- |
+| You want the simplest command | You want `--print-config`, `route`, `explain` |
+| You need `--compose`, `--check`, or `--all` | You want generated docs (`reference`, `config example`) |
+| You call `create-dockerfile.sh` from scripts | You want strict config validation before generation |
+
+Both accept `PORT=`, `HEALTH=`, `STOPSIGNAL=` and `COMPOSE_BIND=` from the
+environment, and both read `dockerfile.yaml` / `dockerfile.conf` the same way.
 
 ## 3. Generate Compose
 
