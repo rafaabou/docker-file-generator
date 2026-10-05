@@ -54,3 +54,4 @@ header, and the `run-all.sh` header.
 - User guide now opens with a runnable quick-start example (`## 0. Quick start with a tiny example`), and `USER-GUIDE.pdf` is rebuilt from it.
 - User guide section 2 now splits generation into Bash wrapper and Python CLI paths with a comparison table.
 - User guide now uses relative paths instead of absolute `/home/antix/explain/` paths and `USER-GUIDE.pdf` is rebuilt.
+- Prerequisites updated to hadolint v2.15.1 and also documented in USER-GUIDE.md; USER-GUIDE.pdf rebuilt.

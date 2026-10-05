@@ -139,7 +139,7 @@ sudo apt install -y python3-yaml python3-jinja2 python3-click
 
 # hadolint if not in apt:
 sudo wget -O /usr/local/bin/hadolint \
-  https://github.com/hadolint/hadolint/releases/download/v2.12.0/hadolint-Linux-x86_64
+  https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-Linux-x86_64
 sudo chmod +x /usr/local/bin/hadolint
 ```
 

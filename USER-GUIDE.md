@@ -97,6 +97,33 @@ python3 -m docker_file_generator validate ~/my-app
 python3 -m docker_file_generator generate ~/my-app --no-dockerfile-2 --fast
 ```
 
+## 0b. Prerequisites
+
+Install only what you want to use. The generator itself needs `bash` and the
+usual Linux tools; `docker`, `hadolint`, `shellcheck`, and `git` unlock the
+extra checks shown during generation.
+
+```bash
+sudo apt update
+sudo apt install -y bash docker.io docker-compose-plugin git curl util-linux shellcheck
+sudo apt install -y python3-yaml python3-jinja2 python3-click
+
+# hadolint, latest release:
+sudo wget -O /usr/local/bin/hadolint \
+  https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-Linux-x86_64
+sudo chmod +x /usr/local/bin/hadolint
+```
+
+Check:
+
+```bash
+bash --version && docker --version && hadolint --version && shellcheck --version && flock --version
+python3 -c "import yaml, jinja2, click; print('python deps ok')"
+```
+
+`docker`, `hadolint`, `shellcheck`, and `git` are optional: without them the
+generator still runs, but the matching checks are skipped or blank.
+
 ## 1. Important files
 
 The project is here:
