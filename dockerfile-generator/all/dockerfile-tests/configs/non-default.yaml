@@ -1,0 +1,31 @@
+# Non-default resolved configuration used by task 5.1.
+#
+# It exercises the three override families the migration had to keep working:
+#   * an image override   (images.python / images.node / images.alpine)
+#   * a language override (defaults.port + defaults.health, the two values the
+#     legacy renderer took from PORT=/HEALTH=)
+#   * a backing-service override (backing_services.* read by compose)
+#
+# Everything else stays at the registry default on purpose: certification must
+# prove that a small override set still produces working images, not that the
+# whole registry can be rewritten.
+schema:
+  version: 1
+
+defaults:
+  port: 8080
+  health: /health
+  health_start: 10s
+
+images:
+  python: python:3.12.4-alpine
+  node: node:20-alpine
+  alpine: 3.24.1
+
+backing_services:
+  postgres:
+    image: postgres:16-alpine
+    port: 5432
+  redis:
+    image: redis:7-alpine
+    port: 6379

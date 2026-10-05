@@ -1,0 +1,60 @@
+# ACTIX Production Dockerfile Template
+# Fill YOUR_* placeholders from detective steps
+# Source proof: product-service (Rust 1.89, Actix :3002, wasmtime+TLS)
+
+# === STAGE 1: BUILD (musl workshop: compiler + TLS static libs) ===
+FROM rust:1.89-alpine AS builder
+WORKDIR /app
+
+# Detective Steps 2+7: musl toolchain + TLS headers AND static libs
+# (musl links statically — openssl-dev alone fails with "cannot find -lssl")
+RUN apk add --no-cache musl-dev pkgconfig openssl-dev openssl-libs-static
+
+# Manifests first (cache: recompile deps only when card/receipt change)
+COPY Cargo.toml Cargo.lock ./
+RUN mkdir src && echo "fn main(){}" > src/main.rs && cargo build --release && rm -rf src
+COPY . .
+
+# Detective Step 8: ONLY if local crates / data files exist — else delete
+# COPY crates ./crates
+# COPY tests/rule_engine.wasm ./tests/rule_engine.wasm
+
+# Compile: touch first or cargo ships the EMPTY dummy (bug-042 — the dummy
+# compiled above has a NEWER stamp than these just-copied real sources)
+RUN find . -path ./target -prune -o -name '*.rs' -exec touch -c {} + 2>/dev/null; cargo build --release --locked
+
+# === STAGE 2: RUNTIME (alpine travel box) ===
+FROM alpine:3.24.1
+RUN apk add --no-cache tini ca-certificates wget openssl
+WORKDIR /app
+
+# The steel machine + its data file (same relative spot!)
+COPY --from=builder /app/target/release/YOUR_BINARY .
+# COPY --from=builder /app/tests/rule_engine.wasm ./tests/rule_engine.wasm
+
+# Detective Step 4: YOUR_PORT (e.g. 3002)
+EXPOSE 3002
+
+# SECURITY: guest user (alpine accent: -S system)
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
+# Detective Step 6: YOUR_HEALTH (no port/health = worker shape: delete the
+# block, leave the marker `# no HEALTHCHECK: client shape`).
+# start-period generous: Rust + WASM wake slower than Node.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD wget -qO- http://localhost:3002/health || exit 1
+
+# Guard + machine in one line (binary needs no starter tool)
+ENTRYPOINT ["/sbin/tini", "--", "./YOUR_BINARY"]
+
+# === PLACEHOLDERS ===
+# YOUR_BINARY = Step 1 [[bin]] name (e.g. product-service)
+# YOUR_PORT   = Step 4 (e.g. 3002, 8080)
+# YOUR_HEALTH = Step 6 (e.g. /health) — delete HEALTHCHECK if none
+# Uncomment the two data-file lines ONLY if Step 8 found files
+
+# === RUSTLS VARIANT ===
+# If Step 7 found rustls (not openssl) → the runtime `openssl` package
+# stays anyway (harmless, one line). Builder keeps openssl-libs-static
+# (other native deps may still link statically).

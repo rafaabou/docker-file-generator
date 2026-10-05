@@ -1,0 +1,19 @@
+# DOCKERIGNORE for Scala
+.git
+.github/
+*.md
+docs/
+target/
+project/target/
+project/project/
+.vscode/
+.idea/
+*.iml
+Dockerfile*
+.dockerignore*
+compose.yaml
+docker-compose*.yml
+.env
+.env.*
+!.env.example
+# KEEP: build.sbt, project/build.properties, project/plugins.sbt, src/

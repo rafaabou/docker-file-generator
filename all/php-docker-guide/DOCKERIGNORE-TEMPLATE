@@ -1,0 +1,29 @@
+# DOCKERIGNORE for PHP
+.git
+.github/
+*.md
+docs/
+tests/
+Tests/
+phpunit.xml*
+psalm*.xml
+phpstan*.neon*
+.vscode/
+.idea/
+Dockerfile*
+.dockerignore*
+docker-compose*.yml
+nginx.conf
+# (keep nginx.conf OUT of app box — it belongs to the nginx sidecar)
+.env
+.env.*
+!.env.example
+vendor/
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+bootstrap/cache/*.php
+public/hot
+node_modules/
+# KEEP: composer.json, composer.lock, artisan, public/index.php

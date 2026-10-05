@@ -1,0 +1,33 @@
+# DOCKERIGNORE for Java Applications
+.git
+.gitignore
+.github/
+*.md
+docs/
+target/
+build/
+!pom.xml
+!build.gradle*
+out/
+*.class
+*.jar
+*.war
+.vscode/
+.idea/
+*.iml
+*.swp
+*~
+.DS_Store
+Dockerfile
+Dockerfile-1
+Dockerfile-2
+.dockerignore*
+compose.yaml
+docker-compose*.yml
+.env
+.env.*
+!.env.example
+.mvn/wrapper/*.jar
+gradle/wrapper/*.jar
+# KEEP wrappers (mvnw/gradlew scripts) — ignore only their jars if vendored oddly
+# KEEP pom.xml + build.gradle* (builder needs manifests!)

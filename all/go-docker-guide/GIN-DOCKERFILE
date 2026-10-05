@@ -1,0 +1,74 @@
+# GIN Production Dockerfile Template
+# Fill YOUR_* placeholders from detective steps
+# Source proof: worldwide Go + Gin best practices 2026
+
+# === STAGE 1: BUILD ===
+# Go compiler image (minor follows go.mod/toolchain; Alpine-based for minimal size)
+FROM golang:${GO_MINOR}-alpine AS builder
+
+# Working directory inside builder
+WORKDIR /app
+
+# Build argument for version stamp (answers os.Getenv("APP_VERSION"))
+ARG APP_VERSION=0.1.0
+
+# Copy dependency files first (Docker cache: only re-download if go.mod/go.sum change)
+COPY go.mod go.sum ./
+RUN go mod download
+
+# Copy source code (cached after deps)
+COPY . .
+
+# Build static binary
+# CGO_ENABLED=0: no C dependencies, binary runs anywhere
+# -ldflags "-X main.version=$APP_VERSION": embed version at compile time (optional)
+# -o main: output binary name
+RUN CGO_ENABLED=0 go build -ldflags "-X main.version=$APP_VERSION" -o main .
+
+# === STAGE 2: RUNTIME ===
+# Pinned minimal Linux (no Go compiler needed at runtime)
+FROM alpine:3.24.1
+
+# Knock tool + HTTPS certificates (tini = polite stops, wget = HEALTHCHECK)
+# Detective Step 4: if grep found tls/https/azure/azidentity → keep ca-certificates
+# If grep found NOTHING → drop ca-certificates only (keep tini wget)
+RUN apk add --no-cache tini ca-certificates wget
+
+# Copy ONLY the binary from builder stage
+# This is why multi-stage builds are powerful: ~5MB binary vs ~800MB compiler
+COPY --from=builder /app/main .
+
+# Document the port (must match the port in your Go code)
+# Detective Step 2: grep "router.Run" to find the port
+EXPOSE 3001
+
+# Runtime environment variable (version shows in /health endpoint)
+ENV APP_VERSION=$APP_VERSION
+
+# SECURITY: non-root user (never run as root in production)
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
+# HEALTH CHECK: container self-diagnosis (K8s liveness probe)
+# Detective Step 3: grep "/health" to find the endpoint path
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -qO- http://localhost:3001/health || exit 1
+
+# Start the application
+# Detective Step 9: grep "go build.*-o" to find the binary name
+CMD ["./main"]
+
+# === PLACEHOLDERS TO FILL FROM DETECTIVE STEPS ===
+# YOUR_PORT        = Step 2 port number (e.g. 3001, 8080, 5000)
+# YOUR_HEALTH_PATH = Step 3 health endpoint (e.g. /health, /healthz)
+# YOUR_BINARY      = Step 9 binary name (e.g. main, myapp, server)
+
+# === WHEN TO REMOVE ca-certificates ===
+# If Step 4 grep found NOTHING → remove just ca-certificates:
+#   RUN apk add --no-cache tini wget
+# This means your app only uses HTTP, no certificates needed.
+
+# === WHEN TO REMOVE -ldflags ===
+# If Step 6 grep found NOTHING → change build to:
+#   RUN CGO_ENABLED=0 go build -o main .
+# This means your app does not use a compiled-in version variable.

@@ -1,0 +1,45 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\@writefile{toc}{\contentsline {section}{\numberline {1}SWIFT DOCKER DETECTIVE --- 10 Steps for ANY Swift Application}{2}{section.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.1}Step 1 --- Package File (the card)}{2}{subsection.1.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.2}Step 2 --- Tools Version + Executable Target}{2}{subsection.1.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.3}Step 3 --- Resolved Pins (receipt check)}{2}{subsection.1.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.4}Step 4 --- Port Number}{2}{subsection.1.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.5}Step 5 --- Environment + Health}{2}{subsection.1.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.6}Step 6 --- TLS Client? (NIO SSL)}{3}{subsection.1.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.7}Step 7 --- System Libraries (apt in builder?)}{3}{subsection.1.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.8}Step 8 --- Build Command (outside proof)}{3}{subsection.1.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.9}Step 9 --- Tests}{3}{subsection.1.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.10}Step 10 --- Linux Gotcha (Foundation gaps!)}{3}{subsection.1.10}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}PRODUCTION TEMPLATES}{4}{section.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.1}VAPOR DOCKERFILE}{4}{subsection.2.1}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {1}VAPOR DOCKERFILE}{4}{lstlisting.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3}DOCKERIGNORE TEMPLATE}{5}{section.3}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {2}DOCKERIGNORE}{5}{lstlisting.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4}ERROR CATALOG --- Swift (full)}{6}{section.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}BUILD: tools-version vs builder tag (5.9 code usually builds on 5.10}{6}{subsection.4.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}builder; reverse breaks --- Step 2); Package.resolved missing (deps drift}{6}{subsection.4.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.3}between builds -> commit it, COPY it, Step 3); systemLibrary without}{6}{subsection.4.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.4}libX-dev (C target fails to compile -> Step 7 install lines); macOS-only}{6}{subsection.4.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.5}APIs (compiles on Mac, fails on Linux builder -> Step 10 Linux check!).}{6}{subsection.4.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.6}RUNTIME: libssl3/ca-certificates missing (NIO TLS clients die --- Step 6}{6}{subsection.4.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.7}pair); 8080 confusion; unmapped health (Vapor has no actuator --- map it}{6}{subsection.4.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.8}in routes or delete the block); Foundation behavior drift (dates/numbers}{6}{subsection.4.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.9}format differently on corelibs --- test on Linux, Step 10).}{6}{subsection.4.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {5}VERIFY CHECKLIST --- Swift (12 Steps, Production-Grade)}{7}{section.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}Step 1 --- BUILD \texttt  {docker build -t my-swift-app:1 .}}{7}{subsection.5.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}Step 2 --- RUN \texttt  {docker run -d -p 8080:8080 --name my-swift-app my-swift-app:1}}{7}{subsection.5.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}Step 3 --- HEALTH \texttt  {curl -s localhost:8080/health}}{7}{subsection.5.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.4}Step 4 --- LOGS \texttt  {docker logs my-swift-app}}{7}{subsection.5.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.5}Step 5 --- TESTS OUTSIDE \texttt  {swift test}}{7}{subsection.5.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.6}Step 6 --- NO TOOLCHAIN \texttt  {which swift} in box -> CLEAN (binary only).}{7}{subsection.5.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.7}Step 7 --- LAYOUT \texttt  {ls /app} = binary only (no Sources/, no .build/).}{7}{subsection.5.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.8}Step 8 --- NON-ROOT (\texttt  {id} ? 0).}{7}{subsection.5.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.9}Step 9 --- SIZE (\textasciitilde {}100-150MB slim + binary).}{7}{subsection.5.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.10}Step 10 --- POLITE STOP (\textasciitilde {}instant via tini).}{7}{subsection.5.10}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.11}Step 11 --- SCAN \texttt  {trivy image} (0 HIGH/CRITICAL).}{7}{subsection.5.11}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.12}Step 12 --- CLEAN (stop + rm).}{7}{subsection.5.12}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {6}CLOSING}{8}{section.6}\protected@file@percent }
+\gdef \@abspage@last{9}

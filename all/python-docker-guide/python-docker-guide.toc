@@ -1,0 +1,44 @@
+\contentsline {section}{\numberline {1}RECONNAISSANCE --- 4 Steps for ANY Python Application}{3}{section.1}%
+\contentsline {subsection}{\numberline {1.1}Step 1 --- Application Type (FastAPI / Flask / Django?)}{3}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}Step 2 --- Web Server Package (requirements.txt)}{3}{subsection.1.2}%
+\contentsline {subsection}{\numberline {1.3}Step 3 --- Module + Application Object (module:app name)}{3}{subsection.1.3}%
+\contentsline {subsection}{\numberline {1.4}Step 4 --- Port Number}{3}{subsection.1.4}%
+\contentsline {subsection}{\numberline {1.5}Production Rules (no reconnaissance needed)}{4}{subsection.1.5}%
+\contentsline {section}{\numberline {2}FASTAPI Dockerfile Template}{5}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Fill from Reconnaissance}{5}{subsection.2.1}%
+\contentsline {section}{\numberline {3}FLASK Dockerfile Template}{6}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Key Differences from FastAPI}{6}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Fill from Reconnaissance}{6}{subsection.3.2}%
+\contentsline {section}{\numberline {4}DJANGO Dockerfile Template}{7}{section.4}%
+\contentsline {subsection}{\numberline {4.1}Key Differences from FastAPI/Flask}{7}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}Django Extras}{7}{subsection.4.2}%
+\contentsline {subsection}{\numberline {4.3}Fill from Reconnaissance}{7}{subsection.4.3}%
+\contentsline {section}{\numberline {5}DOCKERIGNORE Template (ALL Python Applications)}{8}{section.5}%
+\contentsline {section}{\numberline {6}VERIFY CHECKLIST --- 12 Steps (Production-Grade)}{10}{section.6}%
+\contentsline {subsection}{\numberline {6.1}Step 1 --- BUILD}{10}{subsection.6.1}%
+\contentsline {subsection}{\numberline {6.2}Step 2 --- RUN}{10}{subsection.6.2}%
+\contentsline {subsection}{\numberline {6.3}Step 3 --- HEALTH}{10}{subsection.6.3}%
+\contentsline {subsection}{\numberline {6.4}Step 4 --- TESTS OUTSIDE}{10}{subsection.6.4}%
+\contentsline {subsection}{\numberline {6.5}Step 5 --- PROOF MINIMAL}{11}{subsection.6.5}%
+\contentsline {subsection}{\numberline {6.6}Step 6 --- LAYERS}{11}{subsection.6.6}%
+\contentsline {subsection}{\numberline {6.7}Step 7 --- NON-ROOT CHECK}{11}{subsection.6.7}%
+\contentsline {subsection}{\numberline {6.8}Step 8 --- READ-ONLY CHECK}{11}{subsection.6.8}%
+\contentsline {subsection}{\numberline {6.9}Step 9 --- VULNERABILITY SCAN}{11}{subsection.6.9}%
+\contentsline {subsection}{\numberline {6.10}Step 10 --- NETWORK + VOLUME CHECK}{12}{subsection.6.10}%
+\contentsline {subsection}{\numberline {6.11}Step 11 --- LOGS}{12}{subsection.6.11}%
+\contentsline {subsection}{\numberline {6.12}Step 12 --- CLEAN}{12}{subsection.6.12}%
+\contentsline {section}{\numberline {7}ERROR CATALOG --- Common Errors + Fixes}{13}{section.7}%
+\contentsline {subsection}{\numberline {7.1}BUILD ERRORS (docker build)}{13}{subsection.7.1}%
+\contentsline {subsection}{\numberline {7.2}RUNTIME ERRORS (docker run / curl)}{13}{subsection.7.2}%
+\contentsline {subsection}{\numberline {7.3}SECURITY ERRORS}{14}{subsection.7.3}%
+\contentsline {subsection}{\numberline {7.4}CACHE ERRORS}{14}{subsection.7.4}%
+\contentsline {section}{\numberline {8}SECURITY BEST PRACTICES --- DevSecOps Production Hardening}{15}{section.8}%
+\contentsline {subsection}{\numberline {8.1}8.1 Non-Root User (CRITICAL)}{15}{subsection.8.1}%
+\contentsline {subsection}{\numberline {8.2}8.2 HEALTHCHECK Instruction}{15}{subsection.8.2}%
+\contentsline {subsection}{\numberline {8.3}8.3 Read-Only Filesystem}{15}{subsection.8.3}%
+\contentsline {subsection}{\numberline {8.4}8.4 Drop Capabilities}{15}{subsection.8.4}%
+\contentsline {subsection}{\numberline {8.5}8.5 Image Vulnerability Scanning}{16}{subsection.8.5}%
+\contentsline {subsection}{\numberline {8.6}8.6 Multi-Stage Builds (Advanced)}{16}{subsection.8.6}%
+\contentsline {subsection}{\numberline {8.7}8.7 Secrets Management}{16}{subsection.8.7}%
+\contentsline {subsection}{\numberline {8.8}8.8 Security Verification Checklist}{17}{subsection.8.8}%
+\contentsline {section}{\numberline {9}QUICK REFERENCE --- All 3 Frameworks}{18}{section.9}%

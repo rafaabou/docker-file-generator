@@ -1,0 +1,45 @@
+# Go stdlib Production Dockerfile Template
+# For Go apps that do NOT use a web framework (net/http only)
+# Fill YOUR_* placeholders from detective steps
+
+# === STAGE 1: BUILD ===
+FROM golang:${GO_MINOR}-alpine AS builder
+
+WORKDIR /app
+
+ARG APP_VERSION=0.1.0
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+
+RUN CGO_ENABLED=0 go build -ldflags "-X main.version=$APP_VERSION" -o main .
+
+# === STAGE 2: RUNTIME ===
+FROM alpine:3.24.1
+
+# Knock tool + HTTPS certificates (tini = ENTRYPOINT guard)
+RUN apk add --no-cache tini ca-certificates wget
+
+COPY --from=builder /app/main .
+
+EXPOSE 8080
+
+ENV APP_VERSION=$APP_VERSION
+
+# SECURITY
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
+# HEALTH CHECK
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -qO- http://localhost:8080/health || exit 1
+
+CMD ["./main"]
+
+# === DIFFERENCE FROM GIN ===
+# Gin: router.Run(":3001") → EXPOSE 3001
+# stdlib: http.ListenAndServe(":8080", nil) → EXPOSE 8080
+# The port depends on YOUR code, not the framework.
+# Always grep to find the actual port.

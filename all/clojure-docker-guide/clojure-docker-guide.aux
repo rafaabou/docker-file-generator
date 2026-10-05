@@ -1,0 +1,49 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\@writefile{toc}{\contentsline {section}{\numberline {1}CLOJURE DOCKER DETECTIVE --- 10 Steps (JVM family: read JAVA guide first)}{2}{section.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.1}Step 1 --- Build File (leiningen or tools.deps?)}{2}{subsection.1.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.2}Step 2 --- Main Namespace (THE Clojure question --- honest!)}{2}{subsection.1.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.3}Step 3 --- Uberjar Name + Path}{2}{subsection.1.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.4}Step 4 --- Port + Health}{2}{subsection.1.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.5}Step 5 --- Settings (environ lib!)}{2}{subsection.1.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.6}Step 6 --- Profiles (dev vs uberjar!)}{3}{subsection.1.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.7}Step 7 --- Memory (JVM trio)}{3}{subsection.1.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.8}Step 8 --- AOT Reality Check (slow boot!)}{3}{subsection.1.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.9}Step 9 --- Tests}{3}{subsection.1.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.10}Step 10 --- SNAPSHOT Drift (Clojure classic!)}{3}{subsection.1.10}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}PRODUCTION TEMPLATES}{4}{section.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.1}DEPS EDN DOCKERFILE}{4}{subsection.2.1}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {1}DEPS EDN DOCKERFILE}{4}{lstlisting.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.2}LEIN DOCKERFILE}{4}{subsection.2.2}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {2}LEIN DOCKERFILE}{4}{lstlisting.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3}DOCKERIGNORE TEMPLATE}{6}{section.3}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {3}DOCKERIGNORE}{6}{lstlisting.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4}ERROR CATALOG --- Clojure (full)}{7}{section.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}BUILD: :main missing (uberjar OK but CMD unknown -> set :main+:aot, Step 2);}{7}{subsection.4.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}SNAPSHOT drift (nightly changes -> pin releases, Step 10); lein deps network}{7}{subsection.4.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.3}(Clojars/Maven Central first build); tools.build alias missing (:build alias}{7}{subsection.4.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.4}absent -> DEPS-EDN template fails --- add it first!); dev profile leak (nrepl in}{7}{subsection.4.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.5}jar -> jar-tf check, Step 6).}{7}{subsection.4.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.6}RUNTIME: wrong jar (plain vs standalone --- standalone ONLY, jar-tf proof);}{7}{subsection.4.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.7}3000-vs-8080 (Ring is 3000!); environ missing (DATABASE\_URL via -e, Step 5);}{7}{subsection.4.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.8}AOT-less slow boot killed by short grace (60s start-period when no :aot,}{7}{subsection.4.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.9}Step 8!); OOM 137 (heavy boot + MaxRAM trio, Step 7).}{7}{subsection.4.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {5}VERIFY CHECKLIST --- Clojure (12 Steps, Production-Grade)}{8}{section.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}Step 1 --- BUILD \texttt  {docker build -t my-clj-app:1 .}}{8}{subsection.5.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}Step 2 --- RUN \texttt  {-p 3000:3000} stays up (SLOW boot without :aot --- wait 60s!).}{8}{subsection.5.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}Step 3 --- HEALTH mapped path (or drop block).}{8}{subsection.5.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.4}Step 4 --- LOGS Jetty \texttt  {Started} + port (= PEN, Ring default 3000).}{8}{subsection.5.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.5}Step 5 --- TESTS (\texttt  {lein test}) outside.}{8}{subsection.5.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.6}Step 6 --- NO-JDK (\texttt  {which javac} -> CLEAN).}{8}{subsection.5.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.7}Step 7 --- LAYOUT (\texttt  {ls /app} = app.jar only) + jar-tf (no nrepl inside!).}{8}{subsection.5.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.8}Step 8 --- NON-ROOT.}{8}{subsection.5.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.9}Step 9 --- MEMORY (no 137 --- heavy boot needs MaxRAM).}{8}{subsection.5.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.10}Step 10 --- POLITE STOP (tini).}{8}{subsection.5.10}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.11}Step 11 --- SCAN (trivy 0 HIGH/CRITICAL).}{8}{subsection.5.11}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.12}Step 12 --- CLEAN.}{8}{subsection.5.12}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.13}PLUS: AOT check (boot time matches Step 8 expectation: :aot=all fast,}{8}{subsection.5.13}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.14}no-aot slow --- grace must cover it).}{8}{subsection.5.14}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {6}CLOSING}{9}{section.6}\protected@file@percent }
+\gdef \@abspage@last{10}

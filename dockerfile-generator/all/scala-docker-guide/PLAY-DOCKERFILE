@@ -1,0 +1,39 @@
+# PLAY Production Dockerfile Template (plain sbt: same shape, YOUR_MAIN CMD)
+# Fill YOUR_* placeholders from detective steps
+
+FROM hseeberger/scala-sbt:11.0.12_1.5.5_2.13.6 AS builder
+RUN apk add --no-cache unzip
+WORKDIR /app
+COPY build.sbt ./
+COPY project ./project
+# Dependency layer (cache: re-download only when card changes)
+RUN sbt update
+COPY . .
+# Detective Step 3: Play flow = dist (zip), NOT assembly
+RUN sbt dist
+
+FROM eclipse-temurin:11-jre-alpine
+RUN apk add --no-cache tini wget unzip
+WORKDIR /app
+COPY --from=builder /app/target/universal/*.zip .
+RUN unzip ./*.zip && mv -- */ /app
+
+# Detective Step 4: YOUR_PORT (Play default 9000!)
+EXPOSE 9000
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=75.0"
+
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
+# Detective Step 4: hand-mapped health or delete block (no actuator!)
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD wget -qO- http://localhost:9000/health || exit 1
+
+ENTRYPOINT ["/sbin/tini", "--"]
+
+# Detective Step 2: dist zip unpacks to /app/bin/<name> — run it directly
+CMD ["/app/bin/YOUR_APP_NAME"]
+
+# === PLACEHOLDERS ===
+# YOUR_APP_NAME = build.sbt name (lowercased — dist zip entry, EXACT!)
+# Play secret: -e PLAY_HTTP_SECRET_KEY=... (Step 5-8 family: never baked)

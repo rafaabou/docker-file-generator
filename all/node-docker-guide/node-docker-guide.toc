@@ -1,0 +1,42 @@
+\contentsline {section}{\numberline {1}NODE DOCKER DETECTIVE --- 10 Steps for ANY Node.js Application}{2}{section.1}%
+\contentsline {subsection}{\numberline {1.1}Step 1 --- Start Command (scripts.start)}{2}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}Step 2 --- Entry File (main field)}{2}{subsection.1.2}%
+\contentsline {subsection}{\numberline {1.3}Step 3 --- Node Version (engines / nvmrc)}{2}{subsection.1.3}%
+\contentsline {subsection}{\numberline {1.4}Step 4 --- Package Manager (lockfile)}{3}{subsection.1.4}%
+\contentsline {subsection}{\numberline {1.5}Step 5 --- Port Number}{3}{subsection.1.5}%
+\contentsline {subsection}{\numberline {1.6}Step 6 --- Health Endpoint}{3}{subsection.1.6}%
+\contentsline {subsection}{\numberline {1.7}Step 7 --- Environment Variables}{4}{subsection.1.7}%
+\contentsline {subsection}{\numberline {1.8}Step 8 --- Native Modules (build tools?)}{4}{subsection.1.8}%
+\contentsline {subsection}{\numberline {1.9}Step 9 --- Framework (start-shape confirmation)}{4}{subsection.1.9}%
+\contentsline {subsection}{\numberline {1.10}Step 10 --- Test Command (proves the box later)}{4}{subsection.1.10}%
+\contentsline {section}{\numberline {2}PRODUCTION TEMPLATES}{5}{section.2}%
+\contentsline {subsection}{\numberline {2.1}EXPRESS DOCKERFILE}{5}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}FASTIFY DOCKERFILE}{5}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}NESTJS DOCKERFILE}{6}{subsection.2.3}%
+\contentsline {section}{\numberline {3}DOCKERIGNORE TEMPLATE}{8}{section.3}%
+\contentsline {section}{\numberline {4}ERROR CATALOG --- Node.js: Common Errors + Fixes}{10}{section.4}%
+\contentsline {subsection}{\numberline {4.1}BUILD ERRORS (docker build)}{10}{subsection.4.1}%
+\contentsline {subsubsection}{\numberline {4.1.1}"npm ci can only install packages when your package.json and package-lock.json are in sync"}{10}{subsubsection.4.1.1}%
+\contentsline {subsubsection}{\numberline {4.1.2}"Cannot find module 'X'"}{10}{subsubsection.4.1.2}%
+\contentsline {subsubsection}{\numberline {4.1.3}"gyp ERR! build error" / node-gyp failures}{10}{subsubsection.4.1.3}%
+\contentsline {subsubsection}{\numberline {4.1.4}"COPY failed: no source files ... package*.json"}{10}{subsubsection.4.1.4}%
+\contentsline {subsection}{\numberline {4.2}RUNTIME ERRORS (docker run / curl)}{10}{subsection.4.2}%
+\contentsline {subsubsection}{\numberline {4.2.1}Container exits immediately (code 0), no logs, nothing listens}{10}{subsubsection.4.2.1}%
+\contentsline {subsubsection}{\numberline {4.2.2}"Error: Cannot find module '/app/app.js'"}{10}{subsubsection.4.2.2}%
+\contentsline {subsubsection}{\numberline {4.2.3}"connection refused" on curl localhost:PORT/health}{10}{subsubsection.4.2.3}%
+\contentsline {subsubsection}{\numberline {4.2.4}"EACCES: permission denied" writing files}{11}{subsubsection.4.2.4}%
+\contentsline {subsubsection}{\numberline {4.2.5}Env-dependent crash ("missing setting", "undefined")}{11}{subsubsection.4.2.5}%
+\contentsline {section}{\numberline {5}VERIFY CHECKLIST --- Node.js (12 Steps, Production-Grade)}{12}{section.5}%
+\contentsline {subsection}{\numberline {5.1}Step 1 --- BUILD}{12}{subsection.5.1}%
+\contentsline {subsection}{\numberline {5.2}Step 2 --- RUN}{12}{subsection.5.2}%
+\contentsline {subsection}{\numberline {5.3}Step 3 --- HEALTH}{12}{subsection.5.3}%
+\contentsline {subsection}{\numberline {5.4}Step 4 --- LOGS (the pencil-to-pen proof)}{12}{subsection.5.4}%
+\contentsline {subsection}{\numberline {5.5}Step 5 --- TESTS OUTSIDE}{12}{subsection.5.5}%
+\contentsline {subsection}{\numberline {5.6}Step 6 --- PROOF NO DEV TOOLBOX}{12}{subsection.5.6}%
+\contentsline {subsection}{\numberline {5.7}Step 7 --- NON-ROOT CHECK}{13}{subsection.5.7}%
+\contentsline {subsection}{\numberline {5.8}Step 8 --- LAYERS / SIZE}{13}{subsection.5.8}%
+\contentsline {subsection}{\numberline {5.9}Step 9 --- STOP IS POLITE}{13}{subsection.5.9}%
+\contentsline {subsection}{\numberline {5.10}Step 10 --- ENV COMPLETENESS}{13}{subsection.5.10}%
+\contentsline {subsection}{\numberline {5.11}Step 11 --- VULNERABILITY SCAN}{13}{subsection.5.11}%
+\contentsline {subsection}{\numberline {5.12}Step 12 --- CLEAN}{13}{subsection.5.12}%
+\contentsline {section}{\numberline {6}CLOSING}{14}{section.6}%

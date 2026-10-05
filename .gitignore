@@ -1,0 +1,35 @@
+# Python caches
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+
+# OpenWolf local state
+.wolf/
+
+# PDF build scratch
+.pdf-build/
+
+# Generated artifacts / backups
+*.pre-refresh
+*.precheck
+*.predry
+
+# Secrets and local state (never commit)
+.env
+.env.*
+!.env.example
+.npmrc
+.pypirc
+.netrc
+auth.json
+*.pem
+*.key
+
+# Vendored / mirrored trees: local mirrors of service projects, not source
+src/
+
+# Node modules anywhere (paranoia)
+node_modules/

@@ -1,0 +1,585 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    pdftitle={Rust Docker Guide},
+    pdfauthor={OpenCode},
+}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{graphicx}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% Colors
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.95}
+\definecolor{goblue}{rgb}{0.0,0.4,0.7}
+\definecolor{errorred}{rgb}{0.8,0.0,0.0}
+\definecolor{successgreen}{rgb}{0.0,0.6,0.0}
+\definecolor{warncolor}{rgb}{0.8,0.6,0.0}
+\definecolor{securityred}{rgb}{0.7,0.0,0.0}
+
+% Code listing style
+\lstdefinestyle{dockerfile}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{goblue},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2,
+    frame=single,
+    rulecolor=\color{goblue},
+}
+
+\lstdefinestyle{shell}{
+    backgroundcolor=\color{black!5},
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{goblue},
+    commentstyle=\color{codegreen},
+    stringstyle=\color{codepurple},
+    frame=single,
+    rulecolor=\color{black!30},
+    breaklines=true,
+}
+
+\lstset{style=dockerfile}
+
+% Custom boxes
+\newtcolorbox{dockerbox}[1][]{
+    colback=goblue!5,
+    colframe=goblue!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{errorbox}[1][]{
+    colback=errorred!5,
+    colframe=errorred!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{successbox}[1][]{
+    colback=successgreen!5,
+    colframe=successgreen!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{warnbox}[1][]{
+    colback=warncolor!5,
+    colframe=warncolor!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{securitybox}[1][]{
+    colback=securityred!5,
+    colframe=securityred!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+% Header/Footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{goblue}{\textbf{Go Docker Guide}}}
+\fancyhead[R]{\textcolor{codegray}{Production Best Practices}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% Title formatting
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{goblue}}
+  {\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{goblue!80}}
+  {\thesubsection}{1em}{}
+\titleformat{\subsubsection}
+  {\normalfont\normalsize\bfseries\color{goblue!60}}
+  {\thesubsubsection}{1em}{}
+
+\begin{document}
+
+% === TITLE PAGE ===
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+{\Huge\bfseries\textcolor{goblue}{Rust Docker Guide}\\[0.5cm]}
+{\LARGE\textcolor{codegray}{Production-Grade Dockerfiles for ANY Rust App}\\[0.3cm]}
+{\Large\textcolor{codegray}{From First Principles to Production}\\[2cm]
+\rule{\textwidth}{1pt}\\[0.5cm]
+{\large Created by OpenCode}\\[0.2cm]
+{\large \today}\\[0.5cm]
+\rule{\textwidth}{1pt}
+\vfill
+{\small\textcolor{codegray}{Reconnaissance First, Then Build, Then Verify.}}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============================================================
+% PART 1: RECONNAISSANCE
+% ============================================================
+\section{RUST DOCKER DETECTIVE --- 10 Steps for ANY Rust Application}
+Run these in ANY Rust application folder to gather all information needed for a Dockerfile.\\
+\subsection{Step 1 --- Starter File + Binary Name ([[bin]])}
+\begin{lstlisting}[style=shell]
+grep -A 2 '\[\[bin\]\]' Cargo.toml
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item What you see: \texttt{path = "src/main.rs"}, \texttt{name = "product-service"}
+    \item What you use: the box runs \texttt{./product-service} (compiled machine).
+\end{itemize}
+  Rust is never interpreted --- cargo COMPILES the starter into a binary.\\
+\subsection{Step 2 --- Edition + Special Pins (kitchen choice)}
+\begin{lstlisting}[style=shell]
+grep -E '^edition|^rust-version' Cargo.toml; grep -n 'git\s*=' Cargo.toml | head -5
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item What you see: \texttt{edition = "2021"}, maybe \texttt{wasmtime = \{ git = "..." \}}
+    \item What you use: \texttt{FROM rust:1.89-alpine}.
+    \item RULE: musl links the final binary statically --- builder needs
+\end{itemize}
+  \texttt{musl-dev pkgconfig openssl-dev openssl-libs-static} (openssl-dev alone\\
+  fails the real build with "cannot find -lssl"). Native-code \texttt{git =} deps\\
+  that refuse musl are the only reason to switch to a glibc builder.\\
+\subsection{Step 3 --- Receipt (Cargo.lock)}
+\begin{lstlisting}[style=shell]
+ls -la Cargo.lock
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item What you see: the file exists (auto-generated, never hand-edited)
+    \item What you use: \texttt{cargo build --release --locked}
+\end{itemize}
+  (\texttt{--locked} = obey receipt, refuse on mismatch --- Rust's \texttt{npm ci}).\\
+\subsection{Step 4 --- Port Number}
+\begin{lstlisting}[style=shell]
+grep -rn "bind\|port\|listen\|serve(" --include="*.rs" src/ | grep -vi test | head -8
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item What you see: \texttt{port: 3002} + \texttt{TcpListener::bind(format!("0.0.0.0:\{\}", self.port))}
+    \item What you use: \texttt{EXPOSE 3002} (PEN --- written in code).
+    \item Check \texttt{0.0.0.0} (Docker-ready) vs \texttt{127.0.0.1} (box-shut --- must fix
+\end{itemize}
+  in code, not in Docker). Reject URL-numbers you CALL (neighbors).\\
+\subsection{Step 5 --- Settings (env::var hunt)}
+\begin{lstlisting}[style=shell]
+grep -rhoP 'env::var\("\w+"\)|var\("\w+"\)' --include="*.rs" src/ | sort -u
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item What you see: \texttt{var("WASM\_RULE\_ENGINE\_PATH")}, \texttt{env::var("AI\_SERVICE\_URL")}
+    \item What you use: with \texttt{unwrap\_or} backup = optional (bake default or
+\end{itemize}
+  omit); bare \texttt{expect}/\texttt{unwrap} = required -> \texttt{-e} flags at run.\\
+\begin{itemize}[leftmargin=2cm]
+    \item ALSO: \texttt{APP\_VERSION}-style vars read in routes --- same collection.
+\end{itemize}
+\subsection{Step 6 --- Health Endpoint}
+\begin{lstlisting}[style=shell]
+ls src/routes/ 2>/dev/null; grep -rn "health\|/ping\|/ready" --include="*.rs" src/ | head -5
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item What you see: \texttt{health.rs} returning \texttt{\{"status":"ok"\}}
+    \item What you use: \texttt{/health} in HEALTHCHECK. None -> skip block.
+\end{itemize}
+\subsection{Step 7 --- TLS Client? (reqwest/reqwest-rustls)}
+\begin{lstlisting}[style=shell]
+grep -E 'reqwest|hyper|openssl|rustls' Cargo.toml
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Match -> builder needs \texttt{musl-dev pkgconfig openssl-dev
+\end{itemize}
+  openssl-libs-static} (headers + static libs for the musl link), runner needs\\
+  \texttt{tini ca-certificates wget openssl} (knock tool + trust + runtime lib).\\
+\begin{itemize}[leftmargin=2cm]
+    \item \texttt{rustls} instead of openssl -> pure Rust TLS; the runtime
+  \texttt{openssl} package stays anyway (harmless, one line).
+\end{itemize}
+  Know which one --- it decides two RUN lines.\\
+\subsection{Step 8 --- Data Files (relative-path trap)}
+\begin{lstlisting}[style=shell]
+ls -la tests/*.wasm assets/ data/ models/ 2>/dev/null; grep -rn '\./tests\|"assets/\|"data/' --include="*.rs" src/ | head -5
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item What you see: e.g. 4.1MB \texttt{tests/rule\_engine.wasm} + default path
+\end{itemize}
+  \texttt{./tests/rule\_engine.wasm} (RELATIVE!).\\
+\begin{itemize}[leftmargin=2cm]
+    \item What you use: explicit \texttt{COPY tests/rule\_engine.wasm} in BOTH stages
+\end{itemize}
+  to the IDENTICAL relative spot + carve \texttt{!tests/rule\_engine.wasm}\\
+  out of \texttt{.dockerignore} (standard rust ignores gut \texttt{tests/}!).\\
+\subsection{Step 9 --- Framework (start-shape confirmation)}
+\begin{lstlisting}[style=shell]
+grep -E '"(actix-web|axum|rocket|warp|salvo)"' Cargo.toml
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item actix-web -> \texttt{\#[actix\_web::main]}, binds via TcpListener (Step 4).
+    \item axum -> \texttt{axum::serve(listener)}, same pattern.
+    \item rocket -> \texttt{\#[launch]}, \texttt{ROCKET\_PORT} env overrides config.
+    \item All end at ONE binary --- framework never changes the Dockerfile
+\end{itemize}
+  shape, only the port/health defaults.\\
+\subsection{Step 10 --- Tests (prove the toolchain)}
+\begin{lstlisting}[style=shell]
+cargo test 2>&1 | tail -3
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item EXPECT: green (also proves the pinned toolchain compiles wasmtime
+\end{itemize}
+  deps --- needs network for git deps on first run).\\
+\begin{itemize}[leftmargin=2cm]
+    \item Tests run on host/CI. \texttt{[dev-dependencies]} (env\_logger etc.) never
+\end{itemize}
+  ship --- \texttt{--locked} release build ignores them automatically.\\
+\newpage
+
+% ============================================================
+% PART 2: PRODUCTION TEMPLATES
+% ============================================================
+\section{PRODUCTION TEMPLATES}
+
+\subsection{ACTIX DOCKERFILE}
+
+\begin{lstlisting}[style=dockerfile, caption={ACTIX DOCKERFILE}]
+# ACTIX Production Dockerfile Template
+# Fill YOUR_* placeholders from detective steps
+# Source proof: product-service (Rust 1.89, Actix :3002, wasmtime+TLS)
+
+# === STAGE 1: BUILD (musl workshop: compiler + TLS static libs) ===
+FROM rust:1.89-alpine AS builder
+WORKDIR /app
+
+# Detective Steps 2+7: musl toolchain + TLS headers AND static libs
+# (musl links statically --- openssl-dev alone fails with "cannot find -lssl")
+RUN apk add --no-cache musl-dev pkgconfig openssl-dev openssl-libs-static
+
+# Manifests first (cache: recompile deps only when card/receipt change)
+COPY Cargo.toml Cargo.lock ./
+RUN mkdir src && echo "fn main(){}" > src/main.rs && cargo build --release && rm -rf src
+COPY . .
+
+# Detective Step 8: ONLY if local crates / data files exist --- else delete
+# COPY crates ./crates
+# COPY tests/rule_engine.wasm ./tests/rule_engine.wasm
+
+# Compile: touch first or cargo ships the EMPTY dummy (bug-042 --- the dummy
+# compiled above has a NEWER stamp than these just-copied real sources)
+RUN find . -path ./target -prune -o -name '*.rs' -exec touch -c {} + 2>/dev/null; cargo build --release --locked
+
+# === STAGE 2: RUNTIME (alpine travel box) ===
+FROM alpine:3.24.1
+RUN apk add --no-cache tini ca-certificates wget openssl
+WORKDIR /app
+
+# The steel machine + its data file (same relative spot!)
+COPY --from=builder /app/target/release/YOUR_BINARY .
+# COPY --from=builder /app/tests/rule_engine.wasm ./tests/rule_engine.wasm
+
+# Detective Step 4: YOUR_PORT (e.g. 3002)
+EXPOSE 3002
+
+# SECURITY: guest user (alpine accent: -S system)
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
+# Detective Step 6: YOUR_HEALTH (no port/health = worker shape: delete the
+# block, leave the marker \# no HEALTHCHECK: client shape).
+# start-period generous: Rust + WASM wake slower than Node.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD wget -qO- http://localhost:3002/health || exit 1
+
+# Guard + machine in one line (binary needs no starter tool)
+ENTRYPOINT ["/sbin/tini", "--", "./YOUR_BINARY"]
+
+# === PLACEHOLDERS ===
+# YOUR_BINARY = Step 1 [[bin]] name (e.g. product-service)
+# YOUR_PORT   = Step 4 (e.g. 3002, 8080)
+# YOUR_HEALTH = Step 6 (e.g. /health) --- delete HEALTHCHECK if none (worker shape: marker)
+# Uncomment the two data-file lines ONLY if Step 8 found files
+
+# === RUSTLS VARIANT ===
+# If Step 7 found rustls (not openssl) -> the runtime \texttt{openssl} package
+# stays anyway (harmless, one line). Builder keeps openssl-libs-static
+# (other native deps may still link statically).
+\end{lstlisting}
+
+\subsection{AXUM DOCKERFILE}
+
+\begin{lstlisting}[style=dockerfile, caption={AXUM DOCKERFILE}]
+# AXUM Production Dockerfile Template
+# Same shape as ACTIX --- framework never changes the Dockerfile,
+# only port/health defaults differ
+# Source proof: Axum serve(listener) convention 2026
+
+# === STAGE 1: BUILD ===
+FROM rust:1.89-alpine AS builder
+WORKDIR /app
+
+# Keep the musl + TLS line always (static link needs it); add \texttt{git}
+# only if Step 2 found git deps. Delete what you don't need.
+RUN apk add --no-cache musl-dev pkgconfig openssl-dev openssl-libs-static
+
+COPY Cargo.toml Cargo.lock ./
+RUN mkdir src && echo "fn main(){}" > src/main.rs && cargo build --release && rm -rf src
+COPY . .
+# Touch first or cargo ships the EMPTY dummy (bug-042)
+RUN find . -path ./target -prune -o -name '*.rs' -exec touch -c {} + 2>/dev/null; cargo build --release --locked
+
+# === STAGE 2: RUNTIME ===
+FROM alpine:3.24.1
+RUN apk add --no-cache tini ca-certificates wget openssl
+WORKDIR /app
+COPY --from=builder /app/target/release/YOUR_BINARY .
+
+# Detective Step 4: YOUR_PORT (Axum convention: 3000)
+EXPOSE 3000
+
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
+# No port/health = worker shape: delete the block, leave the marker
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD wget -qO- http://localhost:3000/health || exit 1
+
+ENTRYPOINT ["/sbin/tini", "--", "./YOUR_BINARY"]
+
+# === PLACEHOLDERS ===
+# YOUR_BINARY = Step 1 [[bin]] name
+# YOUR_PORT   = Step 4 (Axum default 3000 --- verify from bind/serve line)
+# YOUR_HEALTH = Step 6 --- delete HEALTHCHECK if none
+\end{lstlisting}
+
+\newpage
+
+\section{DOCKERIGNORE TEMPLATE}
+
+\begin{lstlisting}[style=shell, caption={DOCKERIGNORE}]
+# DOCKERIGNORE for Rust Applications
+# Copy this to your Rust app folder as .dockerignore
+
+# Version control
+.git
+.gitignore
+.gitlab-ci.yml
+.github/
+
+# Documentation
+README.md
+CHANGELOG.md
+LICENSE*
+*.md
+docs/
+
+# Build artifacts (rebuilt inside Docker --- target/ is GBs, NEVER pack it)
+target/
+debug/
+release/
+
+# Tests --- EXCEPT data files the app reads at runtime!
+# DEFAULT: gut tests/. CARVE-OUT (uncomment) when Step 8 found .wasm/data:
+# !tests/rule_engine.wasm
+test/
+tests/
+testdata/
+# ^ If you uncomment a carve-out above, keep the dir ignored but the file kept:
+#   tests/
+#   !tests/rule_engine.wasm
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+*.rs.bk
+
+# Docker files
+Dockerfile
+Dockerfile-1
+Dockerfile-2
+.dockerignore
+.dockerignore-1
+compose.yaml
+docker-compose*.yml
+
+# Environment (secrets NEVER in image)
+.env
+.env.*
+!.env.example
+
+# Local crates build output (rebuilt inside)
+**/target/
+
+# Benchmarks / fuzz (never runtime)
+benches/
+fuzz/
+examples/
+\end{lstlisting}
+\newpage
+
+% ============================================================
+% PART 4: ERROR CATALOG
+% ============================================================
+\section{ERROR CATALOG --- Rust: Common Errors + Fixes}
+\subsection{BUILD ERRORS (docker build)}
+\subsubsection{"failed to load source ... git@github.com" / network unreachable}
+FIX: wasmtime-style \texttt{git =} dep + builder without git/network.\\
+PROOF: Step 2 grep shows \texttt{git =}; builder RUN must include \texttt{git}\\
+and the build needs network (no \texttt{--offline} with git deps unfetched).\\
+\subsubsection{"failed to run custom build command for openssl-sys"}
+FIX: reqwest/openssl needs compile headers. Builder needs\\
+\texttt{musl-dev pkgconfig openssl-dev openssl-libs-static} (Detective Step 7).\\
+PROOF: Step 7 grep matched reqwest/hyper/openssl (not rustls).\\
+\subsubsection{"error: the lock file ... needs to be updated but --locked was passed"}
+FIX: Card and receipt disagree. Run \texttt{cargo build} (or \texttt{cargo update -p X})\\
+on host to re-sync Cargo.lock, then rebuild.\\
+PROOF: \texttt{git diff --stat Cargo.lock} shows the sync.\\
+\subsubsection{"cannot find -lssl" / linker errors on alpine}
+FIX: musl links statically --- openssl-dev is headers-only. Keep the\\
+\texttt{rust:1.89-alpine} builder and ADD \texttt{openssl-libs-static}\\
+(bug-042: the dummy main links trivially, which hid this failure).\\
+PROOF: real \texttt{cargo build} fails, dummy build passes.\\
+\subsubsection{Container exits 0 printing nothing (empty dummy shipped)}
+FIX: stale-mtime trap (bug-042) --- the dummy \texttt{fn main(){}} compiles\\
+during the build with a NEW stamp, real sources arrive older, cargo\\
+says Fresh. Touch crate sources before the final build.\\
+PROOF: binary lacks all real strings; second build takes <1s (Fresh).\\
+\subsection{RUNTIME ERRORS (docker run / curl)}
+\subsubsection{"No such file ... rule\_engine.wasm" / WASM load panic}
+FIX: Relative-path data file never shipped. COPY it in BOTH stages to\\
+the IDENTICAL relative spot (Detective Step 8) + carve\\
+\texttt{!tests/rule\_engine.wasm} out of \texttt{.dockerignore}.\\
+PROOF: \texttt{docker run --rm <img> ls -la tests/} must show the file.\\
+\subsubsection{TLS handshake failure calling HTTPS (ai-service, webhooks)}
+FIX: Runner missing trust material. Needs \texttt{tini ca-certificates wget\\
+openssl} (Detective Step 7). The openssl package stays even for\\
+pure-\texttt{rustls} apps (harmless).\\
+PROOF: Step 7 grep result decides the builder line.\\
+\subsubsection{"connection refused" on health}
+FIX (one of): \texttt{-p} vs EXPOSE mismatch; app bound \texttt{127.0.0.1}\\
+(fix bind to \texttt{0.0.0.0} in code); HEALTHCHECK path wrong.\\
+PROOF: \texttt{docker logs} shows the real bind line.\\
+\subsubsection{Slow first knock kills the box (unhealthy loop)}
+FIX: \texttt{start-period} too short for WASM warmup. 20s minimum for\\
+wasmtime apps (already in template).\\
+PROOF: logs show \texttt{listening} AFTER the first failed knock.\\
+\newpage
+
+% ============================================================
+% PART 5: VERIFY CHECKLIST
+% ============================================================
+\section{VERIFY CHECKLIST --- Rust (12 Steps, Production-Grade)}
+\subsection{Step 1 --- BUILD}
+\begin{lstlisting}[style=shell]
+docker build -t my-rust-app:1 .
+\end{lstlisting}
+EXPECT: green (first build slow: compiles wasmtime --- minutes, normal)\\
+ERROR openssl-sys $\rightarrow$ add musl-dev pkgconfig openssl-dev openssl-libs-static (Step 7)\\
+ERROR "cannot find -lssl" $\rightarrow$ openssl-libs-static missing from builder\\
+ERROR git source $\rightarrow$ builder needs git + network (Step 2)\\
+\subsection{Step 2 --- RUN}
+\begin{lstlisting}[style=shell]
+docker run -d -p 3002:3002 --name my-rust-app my-rust-app:1
+\end{lstlisting}
+EXPECT: stays up\\
+ERROR instant exit $\rightarrow$ check \texttt{docker logs} (missing wasm? panic message tells)\\
+\subsection{Step 3 --- HEALTH}
+\begin{lstlisting}[style=shell]
+curl -s localhost:3002/health
+\end{lstlisting}
+EXPECT: \texttt{\{"status":"ok",...\}}\\
+\subsection{Step 4 --- LOGS (bind proof)}
+\begin{lstlisting}[style=shell]
+docker logs my-rust-app
+\end{lstlisting}
+EXPECT: bind on \texttt{0.0.0.0:3002} (not 127.0.0.1 --- box-shut otherwise)\\
+\subsection{Step 5 --- TESTS OUTSIDE}
+\begin{lstlisting}[style=shell]
+cargo test
+\end{lstlisting}
+EXPECT: green --- proves toolchain + git deps resolve\\
+\subsection{Step 6 --- PROOF NO WORKSHOP IN BOX}
+\begin{lstlisting}[style=shell]
+docker run --rm my-rust-app:1 ls /app
+\end{lstlisting}
+EXPECT: binary + (maybe) wasm file ONLY. No src/, no Cargo.toml, no target/\\
+BAD: sources visible $\rightarrow$ COPY --from wrong (copied /app instead of binary)\\
+\subsection{Step 7 --- WASM PRESENT (if Step 8 applied)}
+\begin{lstlisting}[style=shell]
+docker run --rm my-rust-app:1 ls -la tests/
+\end{lstlisting}
+EXPECT: the .wasm file with real size (MBs, not bytes)\\
+\subsection{Step 8 --- NON-ROOT}
+\begin{lstlisting}[style=shell]
+docker exec my-rust-app id
+\end{lstlisting}
+EXPECT: non-root (alpine \texttt{app} user, ENTRYPOINT \texttt{/sbin/tini})\\
+\subsection{Step 9 --- SIZE}
+\begin{lstlisting}[style=shell]
+docker images my-rust-app:1
+\end{lstlisting}
+EXPECT: \textasciitilde{}100-200MB (slim + binary). Builder's \textasciitilde{}2GB must NOT travel.\\
+\subsection{Step 10 --- POLITE STOP}
+\begin{lstlisting}[style=shell]
+time docker stop my-rust-app
+\end{lstlisting}
+EXPECT: \textasciitilde{}1-2s (tini). 10s hang $\rightarrow$ ENTRYPOINT broken.\\
+\subsection{Step 11 --- SCAN}
+\begin{lstlisting}[style=shell]
+trivy image my-rust-app:1
+\end{lstlisting}
+EXPECT: 0 HIGH/CRITICAL (alpine:3.24.1 stays fresh --- rebuild monthly)\\
+\subsection{Step 12 --- CLEAN}
+\begin{lstlisting}[style=shell]
+docker stop my-rust-app && docker rm my-rust-app
+\end{lstlisting}
+\newpage
+
+% ============================================================
+% CLOSING
+% ============================================================
+\section{CLOSING}
+
+\vfill
+
+\begin{center}
+\textcolor{goblue}{\textbf{Reconnaissance First, Then Build, Then Verify!}}\\[0.3cm]
+\textcolor{codegray}{\textit{Production-Grade Always. From First Principles. Professional Hardening.}}
+\end{center}
+
+\end{document}

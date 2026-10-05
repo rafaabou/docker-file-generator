@@ -1,0 +1,349 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    pdftitle={Swift Docker Guide},
+    pdfauthor={OpenCode},
+}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{graphicx}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% Colors
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.95}
+\definecolor{goblue}{rgb}{0.0,0.4,0.7}
+\definecolor{errorred}{rgb}{0.8,0.0,0.0}
+\definecolor{successgreen}{rgb}{0.0,0.6,0.0}
+\definecolor{warncolor}{rgb}{0.8,0.6,0.0}
+\definecolor{securityred}{rgb}{0.7,0.0,0.0}
+
+% Code listing style
+\lstdefinestyle{dockerfile}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{goblue},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2,
+    frame=single,
+    rulecolor=\color{goblue},
+}
+
+\lstdefinestyle{shell}{
+    backgroundcolor=\color{black!5},
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{goblue},
+    commentstyle=\color{codegreen},
+    stringstyle=\color{codepurple},
+    frame=single,
+    rulecolor=\color{black!30},
+    breaklines=true,
+}
+
+\lstset{style=dockerfile}
+
+% Custom boxes
+\newtcolorbox{dockerbox}[1][]{
+    colback=goblue!5,
+    colframe=goblue!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{errorbox}[1][]{
+    colback=errorred!5,
+    colframe=errorred!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{successbox}[1][]{
+    colback=successgreen!5,
+    colframe=successgreen!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{warnbox}[1][]{
+    colback=warncolor!5,
+    colframe=warncolor!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{securitybox}[1][]{
+    colback=securityred!5,
+    colframe=securityred!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+% Header/Footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{goblue}{\textbf{Go Docker Guide}}}
+\fancyhead[R]{\textcolor{codegray}{Production Best Practices}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% Title formatting
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{goblue}}
+  {\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{goblue!80}}
+  {\thesubsection}{1em}{}
+\titleformat{\subsubsection}
+  {\normalfont\normalsize\bfseries\color{goblue!60}}
+  {\thesubsubsection}{1em}{}
+
+\begin{document}
+
+% === TITLE PAGE ===
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+{\Huge\bfseries\textcolor{goblue}{Swift Docker Guide}\\[0.5cm]}
+{\LARGE\textcolor{codegray}{Production-Grade Dockerfiles for ANY Swift App}\\[0.3cm]}
+{\Large\textcolor{codegray}{From First Principles to Production}\\[2cm]
+\rule{\textwidth}{1pt}\\[0.5cm]
+{\large Created by OpenCode}\\[0.2cm]
+{\large \today}\\[0.5cm]
+\rule{\textwidth}{1pt}
+\vfill
+{\small\textcolor{codegray}{Reconnaissance First, Then Build, Then Verify.}}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============================================================
+% PART 1: RECONNAISSANCE
+% ============================================================
+\section{SWIFT DOCKER DETECTIVE --- 10 Steps for ANY Swift Application}
+\subsection{Step 1 --- Package File (the card)}
+\begin{lstlisting}[style=shell]
+ls Package.swift
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item \texttt{Package.swift} = card (targets, products, dependencies).
+    \item \texttt{Package.resolved} = receipt (EXACT pins --- commit it, COPY it!).
+\end{itemize}
+\subsection{Step 2 --- Tools Version + Executable Target}
+\begin{lstlisting}[style=shell]
+grep -E "swift-tools-version" Package.swift | head -1; grep -B 2 -A 4 "executableTarget" Package.swift | head -20
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item \texttt{swift-tools-version: 5.10} -> builder \texttt{swift:5.10-amazonlinux2}.
+    \item \texttt{.executableTarget(name: "MyApp")} -> binary lands at
+\end{itemize}
+  \texttt{.build/release/MyApp}. The NAME is your COPY path + CMD.\\
+\subsection{Step 3 --- Resolved Pins (receipt check)}
+\begin{lstlisting}[style=shell]
+ls Package.resolved && grep -c "identity" Package.resolved
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Present with N identities -> COPY it with the card (reproducible).
+    \item Absent -> deps float (first \texttt{swift build} writes it --- commit the result!).
+\end{itemize}
+\subsection{Step 4 --- Port Number}
+\begin{lstlisting}[style=shell]
+grep -rn "bind\|port\|PORT\|configure\|app.http" Sources/ 2>/dev/null | head -6
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Vapor: \texttt{app.http.server.configuration.port} (default \textbf{8080}).
+    \item Hummingbird: \texttt{.serve(.http(host:port))} --- same hunt.
+    \item What you use: EXPOSE (PENCIL until the \texttt{Server starting} log line).
+\end{itemize}
+\subsection{Step 5 --- Environment + Health}
+\begin{lstlisting}[style=shell]
+grep -rn "Environment.get\|ProcessInfo\|/health\|/ping" Sources/ 2>/dev/null | head -8
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item \texttt{Environment.get("DATABASE\_URL")} = settings -> \texttt{-e} flags.
+    \item Health is hand-mapped in Vapor (no actuator!) --- else skip block.
+\end{itemize}
+\subsection{Step 6 --- TLS Client? (NIO SSL)}
+\begin{lstlisting}[style=shell]
+grep -rn "NIOSSL\|https\|URLSession" Sources/ Package.swift 2>/dev/null | head -5
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Match -> add TLS libs ONLY if NIOSSL/link proof demands it
+\end{itemize}
+  (runner is amazonlinux:2023 via yum, not apt).\\
+\begin{itemize}[leftmargin=2cm]
+    \item Pure-http app -> no extra libs (smaller runner).
+\end{itemize}
+\subsection{Step 7 --- System Libraries (apt in builder?)}
+\begin{lstlisting}[style=shell]
+grep -rn "systemLibrary\|pkgConfig\|brew " Package.swift README.md 2>/dev/null | head -5
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item \texttt{systemLibrary} targets (e.g. C libraries) -> builder needs the
+\end{itemize}
+  matching \texttt{libX-dev} package. Each one becomes an install line.\\
+\subsection{Step 8 --- Build Command (outside proof)}
+\begin{lstlisting}[style=shell]
+swift build -c release 2>&1 | tail -2
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Green outside = toolchain + pins proven. Binary appears at
+\end{itemize}
+  \texttt{.build/release/<NAME>} --- VERIFY the exact path with \texttt{ls} now\\
+  (never guess it in the Dockerfile!).\\
+\subsection{Step 9 --- Tests}
+\begin{lstlisting}[style=shell]
+swift test 2>&1 | tail -3
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Green = version proven. \texttt{.build/} never ships (debug artifacts!).
+\end{itemize}
+\subsection{Step 10 --- Linux Gotcha (Foundation gaps!)}
+\begin{lstlisting}[style=shell]
+grep -rn "FoundationNetworking\|URLSession\|DateFormatter" Sources/ 2>/dev/null | head -5
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Code written on macOS may use Apple-only APIs that behave
+\end{itemize}
+  DIFFERENTLY (or fail) on Linux. \texttt{swift-corelibs-foundation} gaps\\
+  are the \#1 "works on Mac, dies in box" cause. Build+test on Linux\\
+  (or in the builder image) BEFORE trusting macOS-green tests.\\
+\newpage
+
+% ============================================================
+% PART 2: PRODUCTION TEMPLATES
+% ============================================================
+\section{PRODUCTION TEMPLATES}
+
+\subsection{VAPOR DOCKERFILE}
+
+\begin{lstlisting}[style=dockerfile, caption={VAPOR DOCKERFILE}]
+# VAPOR Production Dockerfile Template
+FROM swift:5.10-amazonlinux2 AS builder
+WORKDIR /app
+# TLS libs: add ONLY if the link proves it (no default libssl-dev)
+COPY Package.swift Package.resolved ./
+COPY Sources ./Sources
+RUN swift build -c release
+
+FROM amazonlinux:2023
+RUN yum install -y --skip-broken wget tini && yum clean all
+WORKDIR /app
+COPY --from=builder /app/.build/release/YOUR_BINARY /usr/local/bin/YOUR_BINARY
+EXPOSE 8080
+RUN useradd -m app
+USER app
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -qO- http://localhost:8080/health || exit 1
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["YOUR_BINARY"]
+# PLACEHOLDERS: YOUR_BINARY = Step 2 executableTarget name; port/health per Steps 3-4.
+\end{lstlisting}
+
+\newpage
+
+\section{DOCKERIGNORE TEMPLATE}
+
+\begin{lstlisting}[style=shell, caption={DOCKERIGNORE}]
+# DOCKERIGNORE for Swift
+.git
+.github/
+*.md
+docs/
+.build/
+Tests/
+.vscode/
+Dockerfile*
+.dockerignore*
+compose.yaml
+docker-compose*.yml
+.env
+.env.*
+!.env.example
+# KEEP: Package.swift, Package.resolved (pins!), Sources/
+\end{lstlisting}
+\newpage
+
+% ============================================================
+% PART 4: ERROR CATALOG
+% ============================================================
+\section{ERROR CATALOG --- Swift (full)}
+\subsection{BUILD: tools-version vs builder tag (5.9 code usually builds on 5.10}
+\subsection{builder; reverse breaks --- Step 2); Package.resolved missing (deps drift}
+\subsection{between builds -> commit it, COPY it, Step 3); systemLibrary without}
+\subsection{libX-dev (C target fails to compile -> Step 7 install lines); macOS-only}
+\subsection{APIs (compiles on Mac, fails on Linux builder -> Step 10 Linux check!).}
+\subsection{RUNTIME: openssl/ca-certificates missing (NIO TLS clients die --- Step 6}
+\subsection{pair); 8080 confusion; unmapped health (Vapor has no actuator --- map it}
+\subsection{in routes or delete the block); Foundation behavior drift (dates/numbers}
+\subsection{format differently on corelibs --- test on Linux, Step 10).}
+\newpage
+
+% ============================================================
+% PART 5: VERIFY CHECKLIST
+% ============================================================
+\section{VERIFY CHECKLIST --- Swift (12 Steps, Production-Grade)}
+\subsection{Step 1 --- BUILD \texttt{docker build -t my-swift-app:1 .}}
+EXPECT green. ERROR tools mismatch $\rightarrow$ Step 2 tags. ERROR C-target $\rightarrow$ Step 7 libs.\\
+\subsection{Step 2 --- RUN \texttt{docker run -d -p 8080:8080 --name my-swift-app my-swift-app:1}}
+EXPECT stays up.\\
+\subsection{Step 3 --- HEALTH \texttt{curl -s localhost:8080/health}}
+EXPECT ok-shape (or mapped path). 404 $\rightarrow$ map it or delete block (Step 5).\\
+\subsection{Step 4 --- LOGS \texttt{docker logs my-swift-app}}
+EXPECT \texttt{Server starting} + port (= PEN).\\
+\subsection{Step 5 --- TESTS OUTSIDE \texttt{swift test}}
+EXPECT green --- PLUS Step 10 Linux check (macOS-green lies sometimes!).\\
+\subsection{Step 6 --- NO TOOLCHAIN \texttt{which swift} in box -> CLEAN (binary only).}
+\subsection{Step 7 --- LAYOUT \texttt{ls /app} = binary only (no Sources/, no .build/).}
+\subsection{Step 8 --- NON-ROOT (\texttt{id} ? 0).}
+\subsection{Step 9 --- SIZE (\textasciitilde{}100-150MB slim + binary).}
+\subsection{Step 10 --- POLITE STOP (\textasciitilde{}instant via tini).}
+\subsection{Step 11 --- SCAN \texttt{trivy image} (0 HIGH/CRITICAL).}
+\subsection{Step 12 --- CLEAN (stop + rm).}
+\newpage
+
+% ============================================================
+% CLOSING
+% ============================================================
+\section{CLOSING}
+
+\vfill
+
+\begin{center}
+\textcolor{goblue}{\textbf{Reconnaissance First, Then Build, Then Verify!}}\\[0.3cm]
+\textcolor{codegray}{\textit{Production-Grade Always. From First Principles. Professional Hardening.}}
+\end{center}
+
+\end{document}

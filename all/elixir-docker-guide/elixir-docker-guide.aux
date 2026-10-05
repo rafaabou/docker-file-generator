@@ -1,0 +1,47 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\@writefile{toc}{\contentsline {section}{\numberline {1}ELIXIR DOCKER DETECTIVE --- 10 Steps for ANY Elixir Application}{2}{section.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.1}Step 1 --- Project Files (mix.exs / mix.lock)}{2}{subsection.1.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.2}Step 2 --- Elixir + OTP Versions}{2}{subsection.1.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.3}Step 3 --- Release Config (THE Elixir question)}{2}{subsection.1.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.4}Step 4 --- MIX\_ENV (baked at BUILD, not runtime!)}{2}{subsection.1.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.5}Step 5 --- Port}{2}{subsection.1.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.6}Step 6 --- Health}{3}{subsection.1.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.7}Step 7 --- Secrets (runtime.exs reads ENV at BOOT)}{3}{subsection.1.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.8}Step 8 --- Assets (Phoenix digest)}{3}{subsection.1.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.9}Step 9 --- Database (migrations at BOOT, not build!)}{3}{subsection.1.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.10}Step 10 --- Deps Get (outside proof)}{3}{subsection.1.10}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}PRODUCTION TEMPLATES}{4}{section.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.1}PHOENIX DOCKERFILE}{4}{subsection.2.1}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {1}PHOENIX DOCKERFILE}{4}{lstlisting.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.2}PLAIN MIX DOCKERFILE}{4}{subsection.2.2}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {2}PLAIN MIX DOCKERFILE}{5}{lstlisting.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3}DOCKERIGNORE TEMPLATE}{6}{section.3}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {3}DOCKERIGNORE}{6}{lstlisting.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4}ERROR CATALOG --- Elixir}{7}{section.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}BUILD: OTP mismatch (builder otp-26 vs lockfile otp-25 artifacts ->}{7}{subsection.4.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}align tags, Step 2); MIX\_ENV forgotten (dev release shipped -> template}{7}{subsection.4.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.3}ENV is load-bearing, Step 4); old assets need node (assets/package.json}{7}{subsection.4.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.4}exists -> builder needs node+npm, Step 8); hex/rebar prompts hang build}{7}{subsection.4.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.5}(--force flags in template, never interactive).}{7}{subsection.4.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.6}RUNTIME: fetch\_env! boot crash (NAMED variable missing -> add -e, Step 7 ---}{7}{subsection.4.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.7}loudest, easiest error in Elixir); migrations never ran (no migrate in}{7}{subsection.4.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.8}start path -> empty tables, Step 9 pattern); 4000 vs 80/443 confusion}{7}{subsection.4.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.9}(release listens 4000, TLS terminates at ingress); SECRET\_KEY\_BASE missing}{7}{subsection.4.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.10}(signing breaks sessions -> -e, never baked); ERTS missing libs on slim}{7}{subsection.4.10}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.11}(libstdc++/openssl/ncurses in template --- remove ONLY if proven unused).}{7}{subsection.4.11}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {5}VERIFY CHECKLIST --- Elixir (12 steps)}{8}{section.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}1 BUILD (green; release assembled in \_build/prod/rel).}{8}{subsection.5.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}2 RUN \texttt  {-p 4000:4000} + ALL Step-7 \texttt  {-e} vars (else NAMED boot crash).}{8}{subsection.5.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}3 HEALTH \texttt  {curl localhost:4000/health} or mapped path.}{8}{subsection.5.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.4}4 LOGS (\texttt  {Serving on} / release boot lines = PEN; fetch\_env! names = missing -e).}{8}{subsection.5.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.5}5 DEPS OUTSIDE (Step 10 green).}{8}{subsection.5.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.6}6 NO TOOLCHAIN (\texttt  {which mix} -> CLEAN; alpine+ERTS only).}{8}{subsection.5.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.7}7 LAYOUT (\texttt  {ls /app} = bin/ lib/ releases/ --- release tree, no lib/*.ex sources... note: lib/ here is COMPILED beams dir of release).}{8}{subsection.5.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.8}8 NON-ROOT. \#\# 9 SIZE (\textasciitilde {}100-150MB).}{8}{subsection.5.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.9}10 POLITE STOP. \#\# 11 SCAN. \#\# 12 CLEAN.}{8}{subsection.5.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.10}PLUS: MIX\_ENV frozen check (\texttt  {bin/app eval ':ok'} works offline = prod release sane).}{8}{subsection.5.10}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {6}CLOSING}{9}{section.6}\protected@file@percent }
+\gdef \@abspage@last{10}

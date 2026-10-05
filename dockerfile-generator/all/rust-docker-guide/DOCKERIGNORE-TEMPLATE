@@ -1,0 +1,61 @@
+# DOCKERIGNORE for Rust Applications
+# Copy this to your Rust app folder as .dockerignore
+
+# Version control
+.git
+.gitignore
+.gitlab-ci.yml
+.github/
+
+# Documentation
+README.md
+CHANGELOG.md
+LICENSE*
+*.md
+docs/
+
+# Build artifacts (rebuilt inside Docker — target/ is GBs, NEVER pack it)
+target/
+debug/
+release/
+
+# Tests — EXCEPT data files the app reads at runtime!
+# DEFAULT: gut tests/. CARVE-OUT (uncomment) when Step 8 found .wasm/data:
+# !tests/rule_engine.wasm
+test/
+tests/
+testdata/
+# ^ If you uncomment a carve-out above, keep the dir ignored but the file kept:
+#   tests/
+#   !tests/rule_engine.wasm
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+*.rs.bk
+
+# Docker files
+Dockerfile
+Dockerfile-1
+Dockerfile-2
+.dockerignore
+.dockerignore-1
+docker-compose*.yml
+
+# Environment (secrets NEVER in image)
+.env
+.env.*
+!.env.example
+
+# Local crates build output (rebuilt inside)
+**/target/
+
+# Benchmarks / fuzz (never runtime)
+benches/
+fuzz/
+examples/

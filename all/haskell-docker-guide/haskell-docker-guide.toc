@@ -1,0 +1,43 @@
+\contentsline {section}{\numberline {1}HASKELL DOCKER DETECTIVE --- 10 Steps (compiled-binary family)}{2}{section.1}%
+\contentsline {subsection}{\numberline {1.1}Step 1 --- Build File (stack or cabal?)}{2}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}Step 2 --- Binary Name (THE Haskell question --- verify locally!)}{2}{subsection.1.2}%
+\contentsline {subsection}{\numberline {1.3}Step 3 --- Resolver / GHC Pin}{2}{subsection.1.3}%
+\contentsline {subsection}{\numberline {1.4}Step 4 --- Port + Health}{2}{subsection.1.4}%
+\contentsline {subsection}{\numberline {1.5}Step 5 --- ldd Ritual (THE systems step --- no guessing libs!)}{3}{subsection.1.5}%
+\contentsline {subsection}{\numberline {1.6}Step 6 --- TLS Client?}{3}{subsection.1.6}%
+\contentsline {subsection}{\numberline {1.7}Step 7 --- Data Files (embedded or not?)}{3}{subsection.1.7}%
+\contentsline {subsection}{\numberline {1.8}Step 8 --- Tests}{3}{subsection.1.8}%
+\contentsline {subsection}{\numberline {1.9}Step 9 --- RTS Threads (THE Haskell performance trap!)}{3}{subsection.1.9}%
+\contentsline {subsection}{\numberline {1.10}Step 10 --- Snapshot Warmth (first build is SLOW)}{3}{subsection.1.10}%
+\contentsline {section}{\numberline {2}PRODUCTION TEMPLATES}{4}{section.2}%
+\contentsline {subsection}{\numberline {2.1}CABAL DOCKERFILE}{4}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}STACK DOCKERFILE}{4}{subsection.2.2}%
+\contentsline {section}{\numberline {3}DOCKERIGNORE TEMPLATE}{6}{section.3}%
+\contentsline {section}{\numberline {4}ERROR CATALOG --- Haskell (full)}{7}{section.4}%
+\contentsline {subsection}{\numberline {4.1}BUILD: resolver/GHC mismatch (exotic type errors -> pin builder, Step 3);}{7}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}binary path guessed (install dir moves -> --local-bin-path / local find}{7}{subsection.4.2}%
+\contentsline {subsection}{\numberline {4.3}proof, Step 2 --- NEVER guess!); cabal dist-newstyle maze (find ritual);}{7}{subsection.4.3}%
+\contentsline {subsection}{\numberline {4.4}hpack confusion (edit package.yaml, NOT the generated .cabal!);}{7}{subsection.4.4}%
+\contentsline {subsection}{\numberline {4.5}snapshot downloads (GBs first build --- warm CI cache, Step 10).}{7}{subsection.4.5}%
+\contentsline {subsection}{\numberline {4.6}RUNTIME: libgmp missing ("error while loading shared libraries" -> ldd}{7}{subsection.4.6}%
+\contentsline {subsection}{\numberline {4.7}ritual + libgmp10, Step 5); TLS libs missing (Step 6 pair); data-files}{7}{subsection.4.7}%
+\contentsline {subsection}{\numberline {4.8}missing (Paths\_* beside binary -> COPY identical spot, Step 7 --- the}{7}{subsection.4.8}%
+\contentsline {subsection}{\numberline {4.9}wasm-trap's Haskell twin!); single-threaded waste (no +RTS -N -> Step 9!);}{7}{subsection.4.9}%
+\contentsline {subsection}{\numberline {4.10}8080 confusion; unmapped health.}{7}{subsection.4.10}%
+\contentsline {section}{\numberline {5}VERIFY CHECKLIST --- Haskell (12 Steps, Production-Grade)}{8}{section.5}%
+\contentsline {subsection}{\numberline {5.1}Step 1 --- BUILD \texttt {docker build -t my-hs-app:1 .}}{8}{subsection.5.1}%
+\contentsline {subsection}{\numberline {5.2}Step 2 --- RUN \texttt {-p 8080:8080} stays up.}{8}{subsection.5.2}%
+\contentsline {subsection}{\numberline {5.3}Step 3 --- HEALTH mapped path (or dropped block).}{8}{subsection.5.3}%
+\contentsline {subsection}{\numberline {5.4}Step 4 --- LOGS (Warp/Serving line + port = PEN).}{8}{subsection.5.4}%
+\contentsline {subsection}{\numberline {5.5}Step 5 --- TESTS (\texttt {stack test}) outside.}{8}{subsection.5.5}%
+\contentsline {subsection}{\numberline {5.6}Step 6 --- NO TOOLCHAIN (\texttt {which ghc} -> CLEAN).}{8}{subsection.5.6}%
+\contentsline {subsection}{\numberline {5.7}Step 7 --- LAYOUT (\texttt {ls /app} = binary + data-files only).}{8}{subsection.5.7}%
+\contentsline {subsection}{\numberline {5.8}Step 8 --- NON-ROOT.}{8}{subsection.5.8}%
+\contentsline {subsection}{\numberline {5.9}Step 9 --- SIZE (\textasciitilde {}80-120MB).}{8}{subsection.5.9}%
+\contentsline {subsection}{\numberline {5.10}Step 10 --- POLITE STOP (tini).}{8}{subsection.5.10}%
+\contentsline {subsection}{\numberline {5.11}Step 11 --- SCAN (trivy 0 HIGH/CRITICAL).}{8}{subsection.5.11}%
+\contentsline {subsection}{\numberline {5.12}Step 12 --- CLEAN.}{8}{subsection.5.12}%
+\contentsline {subsection}{\numberline {5.13}PLUS: ldd proof (\texttt {ldd} libs ? installed --- Step 5 ritual);}{8}{subsection.5.13}%
+\contentsline {subsection}{\numberline {5.14}data-files proof (Paths\_* resolves --- Step 7);}{8}{subsection.5.14}%
+\contentsline {subsection}{\numberline {5.15}RTS proof (multi-core used? \texttt {+RTS -N} present --- Step 9!).}{8}{subsection.5.15}%
+\contentsline {section}{\numberline {6}CLOSING}{9}{section.6}%

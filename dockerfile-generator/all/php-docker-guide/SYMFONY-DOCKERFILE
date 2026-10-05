@@ -1,0 +1,40 @@
+# SYMFONY Production Dockerfile Template
+# Fill YOUR_* placeholders from detective steps
+
+FROM composer:2 AS vendor
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --optimize-autoloader --no-scripts
+
+# Base follows composer.json ^php (generator default 8.2 when unpinned)
+FROM php:8.2-fpm-alpine
+# Detective Step 2: ext- list from composer.json (example set below)
+RUN apk add --no-cache tini wget \
+ && docker-php-ext-install pdo_mysql opcache intl zip \
+ && rm -rf /tmp/* /var/cache/apk/*
+
+WORKDIR /app
+COPY --from=vendor /app/vendor ./vendor
+COPY . .
+
+# Symfony cache warmup (prod env baked; secrets stay OUTSIDE)
+RUN addgroup -S app && adduser -S app -G app \
+ && chown -R app:app var \
+ && APP_ENV=prod php bin/console cache:warmup
+
+EXPOSE 8080
+ENV APP_ENV=prod
+USER app
+
+# Detective Step 6: hand-mapped health or delete block
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -qO- http://localhost:8080/health || exit 1
+
+ENTRYPOINT ["/sbin/tini", "--"]
+# fpm speaks FastCGI (not HTTP) — serve test traffic with the built-in server
+CMD ["php", "-S", "0.0.0.0:8080", "-t", "public/"]
+
+# === PLACEHOLDERS ===
+# YOUR_EXTS = Step 2 (intl? amqp? redis? — each installed above)
+# APP_SECRET via -e (Step 7) — warmup uses dummy, runtime uses real
+# Octane/FrankenPHP: replace CMD with the long-running server + its port

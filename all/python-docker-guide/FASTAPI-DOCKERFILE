@@ -1,0 +1,51 @@
+# FASTAPI Production Dockerfile Template
+# Fill YOUR_* placeholders from reconnaissance steps
+# Source proof: src/ai-service/Dockerfile (Python 3.12.4-alpine, FastAPI :5001)
+
+# === STAGE 1: BUILDER (deps installed here, pip toolchain stays behind) ===
+FROM python:3.12.4-alpine AS builder
+
+# === WORKING DIRECTORY: application root inside container ===
+WORKDIR /app
+
+# === BUILD ARGUMENT: version stamp (answers os.environ.get in main.py) ===
+ARG APP_VERSION=0.1.0
+
+# === LAYER 1: dependencies only (Docker cache until requirements.txt changes) ===
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# === STAGE 2: RUNTIME (knock tool + guard; deps carried over) ===
+FROM python:3.12.4-alpine
+RUN apk add --no-cache tini wget
+
+WORKDIR /app
+COPY --from=builder /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
+
+# === LAYER 2: source code (changes frequently, cached after deps) ===
+COPY . .
+
+# === PORT DOCUMENTATION: EXPOSE is metadata only, does not publish ===
+EXPOSE 5001
+
+# === RUNTIME ENVIRONMENT: build arg -> runtime variable ===
+ENV APP_VERSION=$APP_VERSION
+
+# === SECURITY: non-root user (never run as root in production) ===
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
+# === HEALTH CHECK: container self-diagnosis (K8s liveness probe) ===
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -qO- http://localhost:5001/health || exit 1
+
+# === GUARD: polite stops (tini reaps + forwards signals) ===
+ENTRYPOINT ["/sbin/tini", "--"]
+
+# === APPLICATION SERVER: exec form for signal handling ===
+CMD ["ddtrace-run", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "5001"]
+
+# === PLACEHOLDERS TO FILL FROM RECONNAISSANCE STEPS ===
+# YOUR_PORT     = Step 4 port number (default FastAPI: 5001 or 8000)
+# YOUR_FILE:app = Step 3 module + object (default: main:app)
+# ddtrace-run   = remove if ddtrace not in requirements.txt (use: CMD ["uvicorn",...])

@@ -1,0 +1,15 @@
+@page { size: A4; margin: 18mm 16mm; @bottom-center { content: "Docker File Generator - page " counter(page) " / " counter(pages); font-size: 8pt; color: #666; } }
+body { font-family: "DejaVu Sans", sans-serif; font-size: 9.5pt; line-height: 1.45; color: #1a1a1a; }
+h1 { color: #0b3d6b; font-size: 20pt; border-bottom: 3px solid #0b3d6b; padding-bottom: 4pt; }
+h2 { color: #0b3d6b; font-size: 13.5pt; margin-top: 14pt; border-bottom: 1px solid #b9c9d8; padding-bottom: 2pt; }
+h3 { color: #14507d; font-size: 11pt; }
+code, pre { font-family: "DejaVu Sans Mono", monospace; }
+code { background: #eef3f8; color: #0b3d6b; padding: 0 2pt; border-radius: 2pt; font-size: 8.8pt; }
+pre { background: #f4f7fa; border-left: 3px solid #0b3d6b; padding: 6pt 8pt; font-size: 8.2pt; white-space: pre-wrap; word-wrap: break-word; }
+pre code { background: none; color: #1a1a1a; padding: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 8.4pt; margin: 6pt 0; }
+th { background: #0b3d6b; color: #ffffff; text-align: left; padding: 4pt 6pt; }
+td { border: 1px solid #c9d6e2; padding: 3pt 6pt; vertical-align: top; }
+tr:nth-child(even) td { background: #f6f9fb; }
+a { color: #14507d; }
+strong { color: #0b3d6b; }

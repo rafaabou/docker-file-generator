@@ -1,0 +1,41 @@
+\contentsline {section}{\numberline {1}RUST DOCKER DETECTIVE --- 10 Steps for ANY Rust Application}{2}{section.1}%
+\contentsline {subsection}{\numberline {1.1}Step 1 --- Starter File + Binary Name ([[bin]])}{2}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}Step 2 --- Edition + Special Pins (kitchen choice)}{2}{subsection.1.2}%
+\contentsline {subsection}{\numberline {1.3}Step 3 --- Receipt (Cargo.lock)}{2}{subsection.1.3}%
+\contentsline {subsection}{\numberline {1.4}Step 4 --- Port Number}{2}{subsection.1.4}%
+\contentsline {subsection}{\numberline {1.5}Step 5 --- Settings (env::var hunt)}{3}{subsection.1.5}%
+\contentsline {subsection}{\numberline {1.6}Step 6 --- Health Endpoint}{3}{subsection.1.6}%
+\contentsline {subsection}{\numberline {1.7}Step 7 --- TLS Client? (reqwest/reqwest-rustls)}{3}{subsection.1.7}%
+\contentsline {subsection}{\numberline {1.8}Step 8 --- Data Files (relative-path trap)}{3}{subsection.1.8}%
+\contentsline {subsection}{\numberline {1.9}Step 9 --- Framework (start-shape confirmation)}{4}{subsection.1.9}%
+\contentsline {subsection}{\numberline {1.10}Step 10 --- Tests (prove the toolchain)}{4}{subsection.1.10}%
+\contentsline {section}{\numberline {2}PRODUCTION TEMPLATES}{5}{section.2}%
+\contentsline {subsection}{\numberline {2.1}ACTIX DOCKERFILE}{5}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}AXUM DOCKERFILE}{6}{subsection.2.2}%
+\contentsline {section}{\numberline {3}DOCKERIGNORE TEMPLATE}{7}{section.3}%
+\contentsline {section}{\numberline {4}ERROR CATALOG --- Rust: Common Errors + Fixes}{9}{section.4}%
+\contentsline {subsection}{\numberline {4.1}BUILD ERRORS (docker build)}{9}{subsection.4.1}%
+\contentsline {subsubsection}{\numberline {4.1.1}"failed to load source ... git@github.com" / network unreachable}{9}{subsubsection.4.1.1}%
+\contentsline {subsubsection}{\numberline {4.1.2}"failed to run custom build command for openssl-sys"}{9}{subsubsection.4.1.2}%
+\contentsline {subsubsection}{\numberline {4.1.3}"error: the lock file ... needs to be updated but --locked was passed"}{9}{subsubsection.4.1.3}%
+\contentsline {subsubsection}{\numberline {4.1.4}"cannot find -lssl" / linker errors on alpine}{9}{subsubsection.4.1.4}%
+\contentsline {subsubsection}{\numberline {4.1.5}wasmtime fails on alpine runtime ("illegal instruction" / SIGILL)}{9}{subsubsection.4.1.5}%
+\contentsline {subsection}{\numberline {4.2}RUNTIME ERRORS (docker run / curl)}{9}{subsection.4.2}%
+\contentsline {subsubsection}{\numberline {4.2.1}"No such file ... rule\_engine.wasm" / WASM load panic}{9}{subsubsection.4.2.1}%
+\contentsline {subsubsection}{\numberline {4.2.2}TLS handshake failure calling HTTPS (ai-service, webhooks)}{9}{subsubsection.4.2.2}%
+\contentsline {subsubsection}{\numberline {4.2.3}"connection refused" on health}{10}{subsubsection.4.2.3}%
+\contentsline {subsubsection}{\numberline {4.2.4}Slow first knock kills the box (unhealthy loop)}{10}{subsubsection.4.2.4}%
+\contentsline {section}{\numberline {5}VERIFY CHECKLIST --- Rust (12 Steps, Production-Grade)}{11}{section.5}%
+\contentsline {subsection}{\numberline {5.1}Step 1 --- BUILD}{11}{subsection.5.1}%
+\contentsline {subsection}{\numberline {5.2}Step 2 --- RUN}{11}{subsection.5.2}%
+\contentsline {subsection}{\numberline {5.3}Step 3 --- HEALTH}{11}{subsection.5.3}%
+\contentsline {subsection}{\numberline {5.4}Step 4 --- LOGS (bind proof)}{11}{subsection.5.4}%
+\contentsline {subsection}{\numberline {5.5}Step 5 --- TESTS OUTSIDE}{11}{subsection.5.5}%
+\contentsline {subsection}{\numberline {5.6}Step 6 --- PROOF NO WORKSHOP IN BOX}{11}{subsection.5.6}%
+\contentsline {subsection}{\numberline {5.7}Step 7 --- WASM PRESENT (if Step 8 applied)}{11}{subsection.5.7}%
+\contentsline {subsection}{\numberline {5.8}Step 8 --- NON-ROOT}{12}{subsection.5.8}%
+\contentsline {subsection}{\numberline {5.9}Step 9 --- SIZE}{12}{subsection.5.9}%
+\contentsline {subsection}{\numberline {5.10}Step 10 --- POLITE STOP}{12}{subsection.5.10}%
+\contentsline {subsection}{\numberline {5.11}Step 11 --- SCAN}{12}{subsection.5.11}%
+\contentsline {subsection}{\numberline {5.12}Step 12 --- CLEAN}{12}{subsection.5.12}%
+\contentsline {section}{\numberline {6}CLOSING}{13}{section.6}%

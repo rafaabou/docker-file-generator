@@ -1,0 +1,44 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\@writefile{toc}{\contentsline {section}{\numberline {1}RUBY DOCKER DETECTIVE --- 10 Steps for ANY Ruby Application}{2}{section.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.1}Step 1 --- Framework (Rails or Sinatra?)}{2}{subsection.1.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.2}Step 2 --- Ruby Version}{2}{subsection.1.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.3}Step 3 --- Lockfile (receipt)}{2}{subsection.1.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.4}Step 4 --- Bundle Groups (toolbox stays home)}{2}{subsection.1.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.5}Step 5 --- Port}{2}{subsection.1.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.6}Step 6 --- Health}{3}{subsection.1.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.7}Step 7 --- Secrets (THE Ruby trap)}{3}{subsection.1.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.8}Step 8 --- Native Gems (build tools?)}{3}{subsection.1.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.9}Step 9 --- Assets (Rails only)}{3}{subsection.1.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.10}Step 10 --- Tests}{3}{subsection.1.10}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}PRODUCTION TEMPLATES}{4}{section.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.1}RAILS DOCKERFILE}{4}{subsection.2.1}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {1}RAILS DOCKERFILE}{4}{lstlisting.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.2}SINATRA DOCKERFILE}{4}{subsection.2.2}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {2}SINATRA DOCKERFILE}{4}{lstlisting.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3}DOCKERIGNORE TEMPLATE}{6}{section.3}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {3}DOCKERIGNORE}{6}{lstlisting.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4}ERROR CATALOG --- Ruby}{7}{section.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}BUILD: native gem fails (need build-base + db-dev per Step 8);}{7}{subsection.4.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}lock drift (\texttt  {bundle lock --local} re-sync on host, rebuild);}{7}{subsection.4.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.3}precompile without dummy key (SECRET\_KEY\_BASE\_DUMMY=1 is build-only!).}{7}{subsection.4.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.4}RUNTIME: missing master key (no master.key in image BY DESIGN ->}{7}{subsection.4.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.5}-e RAILS\_MASTER\_KEY, else "Missing encryption key" crash);}{7}{subsection.4.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.6}3000-vs-4567 mix-up (Puma vs Sinatra defaults --- Step 5 decides);}{7}{subsection.4.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.7}/up 404 on Rails <7.1 (map health or delete block);}{7}{subsection.4.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.8}EACCES as app (tmp/ + log/ must be writable -> VOLUME or env paths).}{7}{subsection.4.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {5}VERIFY CHECKLIST --- Ruby (12 steps)}{8}{section.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}1 BUILD \texttt  {docker build -t my-ruby-app:1 .} (green; precompile ran for Rails).}{8}{subsection.5.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}2 RUN \texttt  {-p 3000:3000} (+ \texttt  {-e RAILS\_MASTER\_KEY=...} for Rails!) stays up.}{8}{subsection.5.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}3 HEALTH \texttt  {curl localhost:3000/up} (Rails 7.1+) or mapped path.}{8}{subsection.5.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.4}4 LOGS (\texttt  {Listening on} = PEN; \texttt  {Missing encryption key} = add -e key).}{8}{subsection.5.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.5}5 TESTS \texttt  {bundle exec rspec} outside.}{8}{subsection.5.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.6}6 NO DEV GEMS (\texttt  {gem list | grep rspec} -> empty in box).}{8}{subsection.5.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.7}7 LAYOUT (\texttt  {ls /app} = code + public/assets, no .git).}{8}{subsection.5.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.8}8 NON-ROOT. \#\# 9 SIZE (\textasciitilde {}200-300MB alpine).}{8}{subsection.5.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.9}10 POLITE STOP (tini). \#\# 11 SCAN (trivy).}{8}{subsection.5.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.10}12 CLEAN. PLUS: \texttt  {grep -r master.key} in image build context = NEVER (secret scan).}{8}{subsection.5.10}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {6}CLOSING}{9}{section.6}\protected@file@percent }
+\gdef \@abspage@last{10}

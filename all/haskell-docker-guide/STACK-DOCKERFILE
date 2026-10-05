@@ -1,0 +1,34 @@
+# STACK Production Dockerfile Template (cabal: same shape, build cmd differs)
+
+FROM haskell:9.4 AS builder
+WORKDIR /app
+# Detective Steps 1+3: manifests first (cache: deps layer survives code edits)
+COPY *.cabal stack.yaml ./
+RUN stack build --system-ghc --dependencies-only || true
+COPY . .
+# Detective Step 2: binaries to a KNOWN path (install dir moves by version!)
+RUN stack build --system-ghc --copy-bins --local-bin-path /app/bin
+
+FROM alpine:3.24.1
+# Detective Steps 5-8: GHC wants gmp+libffi; +ca-certificates if HTTPS clients
+RUN apk add --no-cache tini wget gmp libffi ca-certificates
+WORKDIR /app
+COPY --from=builder /app/bin/YOUR_BINARY .
+
+# Detective Step 4: YOUR_PORT (Scotty/Warp default 8080)
+EXPOSE 8080
+
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -qO- http://localhost:8080/health || exit 1
+
+ENTRYPOINT ["/sbin/tini", "--", "./YOUR_BINARY"]
+
+# === PLACEHOLDERS ===
+# YOUR_BINARY = Step 2 executable name (EXACT — verify via local --copy-bins!)
+# cabal variant: builder haskell:9.4, COPY *.cabal + cabal.project,
+#   RUN cabal update && cabal build, binary at dist-newstyle/... (find it with
+#   `find dist-newstyle -name YOUR_BINARY -type f` — path moves, never guess!)
+# lts-22 resolver → builder haskell:9.6 (GHC follows the resolver!)

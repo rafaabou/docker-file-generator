@@ -1,0 +1,41 @@
+# AXUM Production Dockerfile Template
+# Same shape as ACTIX — framework never changes the Dockerfile,
+# only port/health defaults differ
+# Source proof: Axum serve(listener) convention 2026
+
+# === STAGE 1: BUILD ===
+FROM rust:1.89-alpine AS builder
+WORKDIR /app
+
+# Keep the musl + TLS line always (static link needs it); add `git`
+# only if Step 2 found git deps. Delete what you don't need.
+RUN apk add --no-cache musl-dev pkgconfig openssl-dev openssl-libs-static
+
+COPY Cargo.toml Cargo.lock ./
+RUN mkdir src && echo "fn main(){}" > src/main.rs && cargo build --release && rm -rf src
+COPY . .
+# Touch first or cargo ships the EMPTY dummy (bug-042)
+RUN find . -path ./target -prune -o -name '*.rs' -exec touch -c {} + 2>/dev/null; cargo build --release --locked
+
+# === STAGE 2: RUNTIME ===
+FROM alpine:3.24.1
+RUN apk add --no-cache tini ca-certificates wget openssl
+WORKDIR /app
+COPY --from=builder /app/target/release/YOUR_BINARY .
+
+# Detective Step 4: YOUR_PORT (Axum convention: 3000)
+EXPOSE 3000
+
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
+# No port/health = worker shape: delete the block, leave the marker
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD wget -qO- http://localhost:3000/health || exit 1
+
+ENTRYPOINT ["/sbin/tini", "--", "./YOUR_BINARY"]
+
+# === PLACEHOLDERS ===
+# YOUR_BINARY = Step 1 [[bin]] name
+# YOUR_PORT   = Step 4 (Axum default 3000 — verify from bind/serve line)
+# YOUR_HEALTH = Step 6 — delete HEALTHCHECK if none

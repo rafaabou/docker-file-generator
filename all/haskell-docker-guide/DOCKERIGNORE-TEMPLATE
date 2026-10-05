@@ -1,0 +1,20 @@
+# DOCKERIGNORE for Haskell
+.git
+.github/
+*.md
+docs/
+.stack-work/
+dist-newstyle/
+dist/
+test/
+tests/
+.vscode/
+.idea/
+Dockerfile*
+.dockerignore*
+compose.yaml
+docker-compose*.yml
+.env
+.env.*
+!.env.example
+# KEEP: stack.yaml, *.cabal, package.yaml, src/, app/

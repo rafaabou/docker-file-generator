@@ -1,0 +1,35 @@
+# SINATRA Production Dockerfile Template (plain Rack: same shape)
+# Fill YOUR_* placeholders from detective steps
+
+FROM ruby:3.2-alpine AS builder
+WORKDIR /app
+# Keep build-base only if Step 8 matched native gems:
+RUN apk add --no-cache build-base
+COPY Gemfile Gemfile.lock ./
+RUN bundle config set --local without 'test development' && bundle install
+COPY . .
+
+FROM ruby:3.2-alpine
+RUN apk add --no-cache tini wget
+WORKDIR /app
+COPY --from=builder /usr/local/bundle /usr/local/bundle
+COPY --from=builder /app .
+
+# Detective Step 5: YOUR_PORT (Sinatra default 4567! not 3000)
+EXPOSE 4567
+
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
+# Detective Step 6: Sinatra health is hand-mapped — fix or delete
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -qO- http://localhost:4567/health || exit 1
+
+ENTRYPOINT ["/sbin/tini", "--"]
+
+# rackup with explicit host:port (never trust 127.0.0.1 defaults)
+CMD ["bundle", "exec", "rackup", "--host", "0.0.0.0", "--port", "4567"]
+
+# === PLACEHOLDERS ===
+# YOUR_PORT = Step 5 (Sinatra 4567 vs Puma 3000 — the classic mix-up!)
+# config.ru is the entry (rackup reads it) — must be COPY'd (it is, via COPY . .)

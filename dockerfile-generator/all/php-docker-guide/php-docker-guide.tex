@@ -1,0 +1,423 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    pdftitle={PHP Docker Guide},
+    pdfauthor={OpenCode},
+}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{graphicx}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% Colors
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.95}
+\definecolor{goblue}{rgb}{0.0,0.4,0.7}
+\definecolor{errorred}{rgb}{0.8,0.0,0.0}
+\definecolor{successgreen}{rgb}{0.0,0.6,0.0}
+\definecolor{warncolor}{rgb}{0.8,0.6,0.0}
+\definecolor{securityred}{rgb}{0.7,0.0,0.0}
+
+% Code listing style
+\lstdefinestyle{dockerfile}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{goblue},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2,
+    frame=single,
+    rulecolor=\color{goblue},
+}
+
+\lstdefinestyle{shell}{
+    backgroundcolor=\color{black!5},
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{goblue},
+    commentstyle=\color{codegreen},
+    stringstyle=\color{codepurple},
+    frame=single,
+    rulecolor=\color{black!30},
+    breaklines=true,
+}
+
+\lstset{style=dockerfile}
+
+% Custom boxes
+\newtcolorbox{dockerbox}[1][]{
+    colback=goblue!5,
+    colframe=goblue!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{errorbox}[1][]{
+    colback=errorred!5,
+    colframe=errorred!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{successbox}[1][]{
+    colback=successgreen!5,
+    colframe=successgreen!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{warnbox}[1][]{
+    colback=warncolor!5,
+    colframe=warncolor!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{securitybox}[1][]{
+    colback=securityred!5,
+    colframe=securityred!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+% Header/Footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{goblue}{\textbf{Go Docker Guide}}}
+\fancyhead[R]{\textcolor{codegray}{Production Best Practices}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% Title formatting
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{goblue}}
+  {\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{goblue!80}}
+  {\thesubsection}{1em}{}
+\titleformat{\subsubsection}
+  {\normalfont\normalsize\bfseries\color{goblue!60}}
+  {\thesubsubsection}{1em}{}
+
+\begin{document}
+
+% === TITLE PAGE ===
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+{\Huge\bfseries\textcolor{goblue}{PHP Docker Guide}\\[0.5cm]}
+{\LARGE\textcolor{codegray}{Production-Grade Dockerfiles for ANY PHP App}\\[0.3cm]}
+{\Large\textcolor{codegray}{From First Principles to Production}\\[2cm]
+\rule{\textwidth}{1pt}\\[0.5cm]
+{\large Created by OpenCode}\\[0.2cm]
+{\large \today}\\[0.5cm]
+\rule{\textwidth}{1pt}
+\vfill
+{\small\textcolor{codegray}{Reconnaissance First, Then Build, Then Verify.}}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============================================================
+% PART 1: RECONNAISSANCE
+% ============================================================
+\section{PHP DOCKER DETECTIVE --- 10 Steps for ANY PHP Application}
+\subsection{Step 1 --- Framework}
+\begin{lstlisting}[style=shell]
+grep -E '"(laravel/framework|symfony/framework-bundle|slim/slim|cakephp/cakephp)"' composer.json | head -3
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item laravel -> LARAVEL template (artisan, APP\_KEY, octane?).
+    \item symfony -> SYMFONY template (console, APP\_SECRET).
+    \item slim/plain -> fpm + hand-mapped entry.
+\end{itemize}
+\subsection{Step 2 --- PHP Version + Extensions}
+\begin{lstlisting}[style=shell]
+grep -A 3 '"require"' composer.json | grep -E "php\"|ext-" | head -8
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item \texttt{"php": "\textasciicircum{}8.3"} -> \texttt{FROM php:8.3-fpm-alpine}.
+    \item \texttt{ext-pdo\_mysql}, \texttt{ext-redis}, \texttt{ext-zip}... -> EACH becomes a
+\end{itemize}
+  \texttt{docker-php-ext-install} / \texttt{pecl install} line. Miss one = fatal\\
+  "undefined function" at runtime. List them ALL.\\
+\subsection{Step 3 --- Lockfile (receipt)}
+\begin{lstlisting}[style=shell]
+ls composer.lock
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Present -> \texttt{COPY composer.json composer.lock ./} +
+\end{itemize}
+  \texttt{composer install --no-dev --optimize-autoloader}.\\
+\begin{itemize}[leftmargin=2cm]
+    \item \texttt{--no-dev} = phpunit stays home (toolbox rule).
+\end{itemize}
+\subsection{Step 4 --- Server Shape (fpm vs apache vs octane)}
+\begin{lstlisting}[style=shell]
+ls public/index.php artisan bin/console 2>/dev/null; grep -E "octane|swoole|frankenphp" composer.json | head -3
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item artisan + public/ -> Laravel (fpm + nginx, or octane/roadrunner).
+    \item bin/console -> Symfony (fpm + nginx).
+    \item Octane/Swoole/FrankenPHP -> LONG-RUNNING server (own port! own template
+\end{itemize}
+  branch --- ask, don't guess).\\
+\subsection{Step 5 --- Port}
+\begin{lstlisting}[style=shell]
+grep -rn "listen\|APP_PORT\|PORT" nginx.conf docker-compose*.yml .env.example 2>/dev/null | head -5
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Classic fpm+nginx: nginx listens \textbf{8080} (PENCIL until tested).
+    \item Octane/swoole: port in code/start command (PEN hunt in Step 4 files).
+\end{itemize}
+\subsection{Step 6 --- Health}
+\begin{lstlisting}[style=shell]
+grep -rn "health\|/ping\|/up" routes/ config/ public/ 2>/dev/null | head -5
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Laravel 11+: built-in \texttt{/up}. Else hand-mapped or skip.
+\end{itemize}
+\subsection{Step 7 --- Secrets (THE PHP trap)}
+\begin{lstlisting}[style=shell]
+grep -E "APP_KEY|APP_SECRET|DB_PASSWORD" .env.example 2>/dev/null | head -8
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Laravel \texttt{APP\_KEY} / Symfony \texttt{APP\_SECRET} via \texttt{-e} at runtime.
+    \item NEVER bake, NEVER commit real \texttt{.env} (image layers keep history!).
+\end{itemize}
+\subsection{Step 8 --- Storage Writables (Laravel)}
+\begin{lstlisting}[style=shell]
+ls -d storage bootstrap/cache 2>/dev/null
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Laravel WRITES here (logs, views cache, sessions) -> as app user
+\end{itemize}
+  these must be writable: \texttt{chown} in build + (prod) VOLUME or tmpfs.\\
+\subsection{Step 9 --- Composer Itself (builder only!)}
+\begin{itemize}[leftmargin=2cm]
+    \item Composer NEVER ships in the travel box. Multi-stage:
+\end{itemize}
+  \texttt{COPY --from=composer:2 /usr/bin/composer /usr/bin/composer}\\
+  in builder, or install-then-forget. Runtime has zero composer.\\
+\subsection{Step 10 --- Tests}
+\begin{lstlisting}[style=shell]
+./vendor/bin/phpunit 2>&1 | tail -3
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Green outside = version proven. phpunit is dev -> \texttt{--no-dev} drops it.
+\end{itemize}
+\newpage
+
+% ============================================================
+% PART 2: PRODUCTION TEMPLATES
+% ============================================================
+\section{PRODUCTION TEMPLATES}
+
+\subsection{LARAVEL DOCKERFILE}
+
+\begin{lstlisting}[style=dockerfile, caption={LARAVEL DOCKERFILE}]
+# LARAVEL Production Dockerfile Template
+# Fill YOUR_* placeholders from detective steps
+
+# === STAGE 1: DEPS (composer never travels) ===
+FROM composer:2 AS vendor
+WORKDIR /app
+# Detective Steps 2+3: manifests first (cache)
+COPY composer.json composer.lock ./
+# Detective Step 2: platform check needs the right PHP --- composer:2 is php8
+RUN composer install --no-dev --optimize-autoloader --no-scripts
+
+# === STAGE 2: RUNTIME (php-fpm + app) ===
+FROM php:8.2-fpm-alpine
+# Detective Step 2: EVERY ext- in composer.json becomes an install line
+RUN apk add --no-cache tini wget \
+ && docker-php-ext-install pdo_mysql opcache \
+ && rm -rf /tmp/* /var/cache/apk/*
+
+WORKDIR /app
+COPY --from=vendor /app/vendor ./vendor
+COPY . .
+
+# Detective Step 8: Laravel writables owned by guest (else EACCES)
+RUN addgroup -S app && adduser -S app -G app \
+ && chown -R app:app storage bootstrap/cache \
+ && php artisan config:cache && php artisan route:cache && php artisan view:cache
+
+# Detective Step 5: YOUR_PORT (fpm listens 9000 internally; nginx:8080.
+# This template serves via built-in server ONLY for review --- production
+# pairs this box with nginx. EXPOSE documents the nginx port.)
+EXPOSE 8080
+USER app
+
+# Detective Step 6: Laravel 11+ /up --- older: fix path or delete
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -qO- http://localhost:8080/up || exit 1
+
+ENTRYPOINT ["/sbin/tini", "--"]
+
+# Detective Step 7: APP_KEY via -e (NEVER baked --- layers keep history!)
+CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8080"]
+
+# === PLACEHOLDERS ===
+# YOUR_EXTS = Step 2 ext- list (pdo_mysql? redis? zip? gd? --- EACH installed)
+# YOUR_PORT = Step 5 (8080 via nginx/serve)
+# Octane/Swoole apps: different CMD (long-running server) --- see SYMFONY notes
+\end{lstlisting}
+
+\subsection{SYMFONY DOCKERFILE}
+
+\begin{lstlisting}[style=dockerfile, caption={SYMFONY DOCKERFILE}]
+# SYMFONY Production Dockerfile Template
+# Fill YOUR_* placeholders from detective steps
+
+FROM composer:2 AS vendor
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --optimize-autoloader --no-scripts
+
+FROM php:8.2-fpm-alpine
+# Detective Step 2: ext- list from composer.json (example set below)
+RUN apk add --no-cache tini wget \
+ && docker-php-ext-install pdo_mysql opcache intl zip \
+ && rm -rf /tmp/* /var/cache/apk/*
+
+WORKDIR /app
+COPY --from=vendor /app/vendor ./vendor
+COPY . .
+
+# Symfony cache warmup (prod env baked; secrets stay OUTSIDE)
+RUN addgroup -S app && adduser -S app -G app \
+ && chown -R app:app var \
+ && APP_ENV=prod php bin/console cache:warmup
+
+EXPOSE 8080
+ENV APP_ENV=prod
+USER app
+
+# Detective Step 6: hand-mapped health or delete block
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -qO- http://localhost:8080/health || exit 1
+
+ENTRYPOINT ["/sbin/tini", "--"]
+CMD ["php", "-S", "0.0.0.0:8080", "-t", "public/"]
+
+# === PLACEHOLDERS ===
+# YOUR_EXTS = Step 2 (intl? amqp? redis? --- each installed above)
+# APP_SECRET via -e (Step 7) --- warmup uses dummy, runtime uses real
+# Octane/FrankenPHP: replace CMD with the long-running server + its port
+\end{lstlisting}
+
+\newpage
+
+\section{DOCKERIGNORE TEMPLATE}
+
+\begin{lstlisting}[style=shell, caption={DOCKERIGNORE}]
+# DOCKERIGNORE for PHP
+.git
+.github/
+*.md
+docs/
+tests/
+Tests/
+phpunit.xml*
+psalm*.xml
+phpstan*.neon*
+.vscode/
+.idea/
+Dockerfile*
+.dockerignore*
+docker-compose*.yml
+nginx.conf
+# (keep nginx.conf OUT of app box --- it belongs to the nginx sidecar)
+.env
+.env.*
+!.env.example
+vendor/
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+bootstrap/cache/*.php
+public/hot
+node_modules/
+# KEEP: composer.json, composer.lock, artisan, public/index.php
+\end{lstlisting}
+\newpage
+
+% ============================================================
+% PART 4: ERROR CATALOG
+% ============================================================
+\section{ERROR CATALOG --- PHP}
+\subsection{BUILD: missing ext- (fatal "Call to undefined function pdo..." at RUNTIME,}
+\subsection{not build --- cross-check EVERY ext- in composer.json vs install lines);}
+\subsection{composer platform mismatch (lock made on php8.4, builder php8.3 ->}
+\subsection{align builder tag with Step 2); scripts running at install (use --no-scripts,}
+\subsection{warmup happens explicitly later).}
+\subsection{RUNTIME: APP\_KEY missing (Laravel "No application encryption key" ->}
+\subsection{-e APP\_KEY, never baked); EACCES storage/ (chown + writable mount);}
+\subsection{404 on /up pre-Laravel-11 (fix path or delete); fpm 9000 vs nginx 8080}
+\subsection{confusion (EXPOSE documents the EDGE port, not fpm's); real .env baked}
+\subsection{(rebuild WITHOUT it --- layers keep history, rotate the secrets!).}
+\newpage
+
+% ============================================================
+% PART 5: VERIFY CHECKLIST
+% ============================================================
+\section{VERIFY CHECKLIST --- PHP (12 steps)}
+\subsection{1 BUILD \texttt{docker build -t my-php-app:1 .} (green; ext list complete).}
+\subsection{2 RUN \texttt{-p 8080:8080} + \texttt{-e APP\_KEY=...} (Laravel) stays up.}
+\subsection{3 HEALTH \texttt{curl localhost:8080/up} (11+) or mapped path.}
+\subsection{4 LOGS (Laravel \texttt{...started}, no key errors = PEN).}
+\subsection{5 TESTS \texttt{./vendor/bin/phpunit} outside.}
+\subsection{6 NO COMPOSER (\texttt{which composer} -> CLEAN in runtime box).}
+\subsection{7 NO DEV (\texttt{ls vendor/phpunit} -> empty).}
+\subsection{8 NON-ROOT. \#\# 9 WRITABLES (touch storage/test as app user works).}
+\subsection{10 POLITE STOP. \#\# 11 SCAN (trivy).}
+\subsection{12 CLEAN. PLUS: \texttt{.env} real secrets NOWHERE in image history}
+\subsection{(\texttt{docker history} must show no secret ENV).}
+\newpage
+
+% ============================================================
+% CLOSING
+% ============================================================
+\section{CLOSING}
+
+\vfill
+
+\begin{center}
+\textcolor{goblue}{\textbf{Reconnaissance First, Then Build, Then Verify!}}\\[0.3cm]
+\textcolor{codegray}{\textit{Production-Grade Always. From First Principles. Professional Hardening.}}
+\end{center}
+
+\end{document}

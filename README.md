@@ -1,0 +1,179 @@
+# Docker File Generator
+
+Language Support - Complete command reference for 15 supported languages and targets
+
+**At a glance — 15 supported languages and targets:** Python · Go · Node.js · Rust · Java · Kotlin · Ruby · C# · PHP · Swift · Scala · Elixir · Clojure · Haskell · SPA frameworks
+
+**Mohamed Rafaa TOUNEKTI** — DevOps & DevSecOps Engineer  
+LinkedIn: <https://linkedin.com/in/mohamed-rafaa-tounekti>  
+Email: <rafaabou@gmail.com>  
+GitHub: <https://github.com/rafaabou>  
+2026
+
+One command, production-grade Dockerfiles for any project. Detects the
+language from marker files (go.mod, requirements.txt, Gemfile, pom.xml...),
+then writes `Dockerfile-1` (build from your source) and, where the language
+supports it, `Dockerfile-2` (install from a package registry), plus thin
+`.dockerignore` files.
+
+## Supported languages and targets
+
+Docker File Generator supports 15 languages and targets:
+
+1. Python
+2. Go
+3. Node.js
+4. Rust
+5. Java
+6. Kotlin
+7. Ruby
+8. C#
+9. PHP
+10. Swift
+11. Scala
+12. Elixir
+13. Clojure
+14. Haskell
+15. SPA frameworks: Vue, Vite, and React-style frontend apps
+
+## Usage
+
+The entrypoint is unchanged:
+
+    cd ~/my-project
+    bash ~/explain/create-dockerfile.sh          # detect + generate + verify
+    bash ~/explain/create-dockerfile.sh --help   # all flags
+
+`create-dockerfile.sh` is now a thin compatibility wrapper. It routes each
+project to a Python plugin when one is registered and certified for that
+language, and to the Bash renderer otherwise (Dockerfile-2 release assets,
+`--compose`, `--check` drift detection and monorepo mode are still served by
+Bash, and the wrapper falls back automatically for any of them). The Bash
+renderer itself is kept, unchanged, in
+[`legacy/create-dockerfile-legacy.sh`](legacy/create-dockerfile-legacy.sh).
+
+### Python CLI
+
+The same generator is available directly through Click:
+
+    cd ~/explain
+    python3 -m docker_file_generator --help
+    python3 -m docker_file_generator generate ~/my-project --no-dockerfile-2 --fast
+    python3 -m docker_file_generator validate ~/my-project
+    python3 -m docker_file_generator route ~/my-project      # python or legacy
+    python3 -m docker_file_generator reference                # generated option table
+    python3 -m docker_file_generator config show ~/my-project # resolved values + provenance
+    python3 -m docker_file_generator config example .         # resolved-JSON example
+    python3 -m docker_file_generator explain defaults.port ~/my-project
+    python3 -m docker_file_generator init ~/my-project        # starter dockerfile.yaml
+
+## Configuration
+
+Configuration is layered YAML, highest precedence last:
+
+1. `docker_file_generator/registry.py` built-in defaults
+2. `config/defaults.yaml` (generated from the registry)
+3. `dockerfile.conf` (legacy, only when no `dockerfile.yaml` exists)
+4. `dockerfile.yaml` in the project
+5. environment variables (`PORT`, `HEALTH`, `STOPSIGNAL`, `COMPOSE_BIND`, ...)
+6. CLI flags
+
+Validation is strict: unknown keys, duplicate keys, wrong types and
+out-of-range values fail with the file and line, before any file is written.
+
+    defaults:
+      port: 9100
+      health: /ready
+    images:
+      python: python:3.12.4-alpine
+    backing_services:
+      postgres:
+        image: postgres:16-alpine
+
+Every option is documented in
+[`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) (generated from the registry)
+with a worked example in [`docs/RESOLVED-EXAMPLE.json`](docs/RESOLVED-EXAMPLE.json).
+
+## Flags
+
+| Flag | Effect |
+|---|---|
+| `--dry-run` | show what it would do, write nothing |
+| `--no-dockerfile-2` | only Dockerfile-1 |
+| `--fast` | skip docker/hadolint verification steps |
+| `--init` | write `dockerfile.conf` (PORT, HEALTH, ...), edit and re-run |
+| `--config FILE` | load a specific configuration file instead of `dockerfile.yaml` |
+| `--no-config` | ignore every configuration file and use registry defaults |
+| `--validate-config` | validate configuration and stop before generating |
+| `--print-config` | print the resolved configuration as JSON and write nothing |
+| `--explain KEY` | explain one resolved option and stop |
+| `--compose` | also write `compose.yaml` |
+| `--all` | monorepo: one Dockerfile per detected app |
+| `--check` | verify Dockerfile-1 matches detection (no writes) |
+
+## Requirements
+
+The generator needs Bash 4+ and standard Linux utilities. The test harness also
+needs `flock`; `docker`, `hadolint`, `shellcheck`, and `git` are optional.
+Generation and the test suite run offline. Image builds are offline only when
+base images, package indexes, and dependencies are already cached or vendored.
+
+Generated Compose files bind the app to `127.0.0.1` by default. Set
+`COMPOSE_BIND=0.0.0.0` only when remote host access is intentional. PHP images
+use PHP-FPM plus nginx under supervisor as a non-root user.
+
+Full command reference: [`USER-GUIDE.md`](USER-GUIDE.md).
+
+## Migration compatibility contract
+
+The Bash renderer in `legacy/` is the compatibility baseline. Every migrated
+plugin is verified against it byte for byte - generated files and console
+output - over a 269-project corpus captured from the regression suite:
+
+    python3 tests/parity_corpus.py --corpus /tmp/fixtures/all --console
+
+With no YAML or `dockerfile.conf` present, generation is byte-identical to the
+Bash renderer. A migrated language can be rolled back at any time: the wrapper
+falls back to Bash for any invocation a plugin declines, so no project
+configuration has to change.
+
+Regenerate the baseline corpus with:
+
+    bash ~/explain/all/dockerfile-tests/golden-corpus.sh
+
+The resulting manifest is:
+
+    ~/explain/all/dockerfile-tests/golden/manifest.tsv
+
+Do not hand-edit that manifest; it is generated evidence, not configuration.
+
+## Tests
+
+    bash ~/explain/all/dockerfile-tests/run-all.sh          # 306 cases
+    python3 -m pytest tests -q                             # Python unit + parity tests
+    bash ~/explain/all/dockerfile-tests/sync-copies.sh --check   # mirror parity
+    FULL=1 bash ~/explain/all/dockerfile-tests/run-all.sh   # + docker/hadolint checks
+    E2E=1  bash ~/explain/all/dockerfile-tests/run-all.sh   # + really build+run 5 images
+
+On failure the temp workspace path is printed and kept for debugging;
+on success it is cleaned automatically and `ALL TESTS OK` is printed.
+
+## 15-target certification
+
+    bash ~/explain/all/dockerfile-tests/certify-all.sh
+    CERTIFY_TARGETS=python,ruby bash ~/explain/all/dockerfile-tests/certify-all.sh
+    CERTIFY_CONFIG=all/dockerfile-tests/configs/non-default.yaml \
+        bash ~/explain/all/dockerfile-tests/certify-all.sh   # non-default config
+
+The certification runner builds real Dockerfile-1 images, runs HTTP or CLI
+fixtures, checks health/root behavior, and prints a PASS/FAIL matrix for all
+15 targets. Set `CERTIFY_KEEP_WORK=1` to retain logs, `CERTIFY_BUILD_TIMEOUT`
+to change the per-image build limit, and `CERTIFY_OFFLINE=1` to require
+Docker's network to be disabled. Online certification is currently 15/15;
+offline image builds require dependencies and package indexes to be cached or
+vendored.
+
+History: see CHANGES.md. Master copy lives in `~/explain/`; byte-identical
+service-local copies are in `src/chartmuseum/`, `src/virtual-worker/`,
+`src/virtual-customer/`, `src/store-front/`, and `src/store-admin/`
+(originals kept as `*.pre-refresh`).

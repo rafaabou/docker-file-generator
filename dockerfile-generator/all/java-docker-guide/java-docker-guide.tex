@@ -1,0 +1,465 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    pdftitle={Java Docker Guide},
+    pdfauthor={OpenCode},
+}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{graphicx}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% Colors
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.95}
+\definecolor{goblue}{rgb}{0.0,0.4,0.7}
+\definecolor{errorred}{rgb}{0.8,0.0,0.0}
+\definecolor{successgreen}{rgb}{0.0,0.6,0.0}
+\definecolor{warncolor}{rgb}{0.8,0.6,0.0}
+\definecolor{securityred}{rgb}{0.7,0.0,0.0}
+
+% Code listing style
+\lstdefinestyle{dockerfile}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{goblue},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2,
+    frame=single,
+    rulecolor=\color{goblue},
+}
+
+\lstdefinestyle{shell}{
+    backgroundcolor=\color{black!5},
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{goblue},
+    commentstyle=\color{codegreen},
+    stringstyle=\color{codepurple},
+    frame=single,
+    rulecolor=\color{black!30},
+    breaklines=true,
+}
+
+\lstset{style=dockerfile}
+
+% Custom boxes
+\newtcolorbox{dockerbox}[1][]{
+    colback=goblue!5,
+    colframe=goblue!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{errorbox}[1][]{
+    colback=errorred!5,
+    colframe=errorred!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{successbox}[1][]{
+    colback=successgreen!5,
+    colframe=successgreen!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{warnbox}[1][]{
+    colback=warncolor!5,
+    colframe=warncolor!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{securitybox}[1][]{
+    colback=securityred!5,
+    colframe=securityred!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+% Header/Footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{goblue}{\textbf{Go Docker Guide}}}
+\fancyhead[R]{\textcolor{codegray}{Production Best Practices}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% Title formatting
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{goblue}}
+  {\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{goblue!80}}
+  {\thesubsection}{1em}{}
+\titleformat{\subsubsection}
+  {\normalfont\normalsize\bfseries\color{goblue!60}}
+  {\thesubsubsection}{1em}{}
+
+\begin{document}
+
+% === TITLE PAGE ===
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+{\Huge\bfseries\textcolor{goblue}{Java Docker Guide}\\[0.5cm]}
+{\LARGE\textcolor{codegray}{Production-Grade Dockerfiles for ANY Java App}\\[0.3cm]}
+{\Large\textcolor{codegray}{From First Principles to Production}\\[2cm]
+\rule{\textwidth}{1pt}\\[0.5cm]
+{\large Created by OpenCode}\\[0.2cm]
+{\large \today}\\[0.5cm]
+\rule{\textwidth}{1pt}
+\vfill
+{\small\textcolor{codegray}{Reconnaissance First, Then Build, Then Verify.}}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============================================================
+% PART 1: RECONNAISSANCE
+% ============================================================
+\section{JAVA DOCKER DETECTIVE --- 10 Steps for ANY Java Application}
+\subsection{Step 1 --- Build Tool (Maven or Gradle)}
+\begin{lstlisting}[style=shell]
+ls pom.xml build.gradle build.gradle.kts mvnw gradlew 2>/dev/null
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item \texttt{pom.xml} (+ \texttt{mvnw} = use the wrapper, pins Maven) -> Maven path.
+    \item \texttt{build.gradle(.kts)} (+ \texttt{gradlew}) -> Gradle path.
+    \item What you use: builder image + build command (Steps 3-4).
+\end{itemize}
+\subsection{Step 2 --- Java Version}
+\begin{lstlisting}[style=shell]
+grep -E "maven.compiler|sourceCompatibility|targetCompatibility|jvmTarget|JavaVersion" pom.xml build.gradle* 2>/dev/null | head -3; grep -A 2 '"engines"' package.json 2>/dev/null; ls .java-version 2>/dev/null
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item What you see: \texttt{17}, \texttt{21}, \texttt{11} ...
+    \item What you use: runner \texttt{eclipse-temurin:<N>-jre-alpine}
+\end{itemize}
+  (21 = safe LTS default when nothing pinned).\\
+\subsection{Step 3 --- Wrapper (reproducibility)}
+\begin{lstlisting}[style=shell]
+ls mvnw gradlew 2>/dev/null
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Present -> build WITH it (\texttt{./mvnw}, \texttt{./gradlew}) --- pins the tool.
+    \item Absent -> builder image provides it (\texttt{maven:3.9-...}).
+\end{itemize}
+\subsection{Step 4 --- Jar Path (what gets built)}
+\begin{lstlisting}[style=shell]
+grep -E "finalName|<artifactId>" pom.xml | head -3; grep -E "archivesBaseName|applicationName" build.gradle* 2>/dev/null | head -3
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Maven -> \texttt{target/<artifact>-<version>.jar} (Spring: executable).
+    \item Gradle -> \texttt{build/libs/*.jar} (bootJar/shadowJar = fat, runnable).
+    \item What you use: the \texttt{COPY --from=builder .../*.jar app.jar} line.
+\end{itemize}
+  Thin jar + lib/ folder? Copy both, adjust \texttt{-cp}.\\
+\subsection{Step 5 --- Port Number}
+\begin{lstlisting}[style=shell]
+grep -rn "server.port\|SERVER_PORT\|setPort\|port =" --include="*.properties" --include="*.yml" --include="*.yaml" --include="*.java" --include="*.kt" . 2>/dev/null | grep -v test | head -5
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Spring default: \textbf{8080} (\texttt{server.port} overrides).
+    \item What you use: \texttt{EXPOSE 8080} (PENCIL until the \texttt{Tomcat started}
+\end{itemize}
+  / \texttt{Netty started} log line).\\
+\subsection{Step 6 --- Health Endpoint}
+\begin{lstlisting}[style=shell]
+grep -rn "actuator/health\|/health\|/ping" --include="*.properties" --include="*.yml" --include="*.java" . 2>/dev/null | head -5
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Spring Actuator -> \texttt{/actuator/health} (needs the actuator dep!).
+    \item Plain -> \texttt{/health} if mapped, else skip HEALTHCHECK.
+\end{itemize}
+\subsection{Step 7 --- Environment / Config}
+\begin{lstlisting}[style=shell]
+grep -rhoP '\$\{[A-Z_]+\}|System\.getenv\("\w+"\)|environment\("\w+"\)' --include="*.properties" --include="*.yml" --include="*.java" --include="*.kt" . 2>/dev/null | sort -u | head -15
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Spring \texttt{\$\{VAR:default\}} = optional with backup; bare = required.
+    \item What you use: \texttt{-e} flags; \texttt{SPRING\_PROFILES\_ACTIVE} picks the config.
+\end{itemize}
+\subsection{Step 8 --- Memory (boxes are small!)}
+\begin{lstlisting}[style=shell]
+grep -rn "Xmx\|MaxRAMPercentage" Dockerfile* *.md 2>/dev/null | head -3
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item JVM defaults assume BIG machines --- in a 512MB box it dies.
+    \item What you use: \texttt{ENV JAVA\_OPTS="-XX:MaxRAMPercentage=75.0"}
+\end{itemize}
+  (percentage, not fixed MB --- scales with \texttt{--memory} flag).\\
+\subsection{Step 9 --- Framework}
+\begin{lstlisting}[style=shell]
+grep -E "spring-boot|quarkus|micronaut|ktor|javalin" pom.xml build.gradle* 2>/dev/null | head -5
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Spring Boot -> executable jar, 8080, actuator health.
+    \item Quarkus -> \texttt{quarkus-app/quarkus-run.jar} (fast-jar layout!).
+    \item Micronaut -> shadowJar \texttt{*-all.jar}.
+    \item Ktor/plain -> \texttt{application.conf} port (default 8080).
+\end{itemize}
+\subsection{Step 10 --- Tests}
+\begin{lstlisting}[style=shell]
+./mvnw -B test 2>&1 | tail -3 || ./gradlew test 2>&1 | tail -3
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Green on host = toolchain proven. CI runs tests; the image
+\end{itemize}
+  ships \texttt{package -DskipTests} output (tests already passed).\\
+\newpage
+
+% ============================================================
+% PART 2: PRODUCTION TEMPLATES
+% ============================================================
+\section{PRODUCTION TEMPLATES}
+
+\subsection{SPRING GRADLE DOCKERFILE}
+
+\begin{lstlisting}[style=dockerfile, caption={SPRING GRADLE DOCKERFILE}]
+# SPRING-GRADLE Production Dockerfile Template
+# Fill YOUR_* placeholders from detective steps
+
+# === STAGE 1: BUILD ===
+FROM gradle:8.5-jdk21-alpine AS builder
+WORKDIR /app
+
+# Detective Steps 1+3: wrapper pins Gradle
+COPY build.gradle* settings.gradle* gradle.properties ./
+COPY gradle ./gradle 2>/dev/null; COPY gradlew ./ 2>/dev/null
+COPY src ./src
+RUN ./gradlew build -x test --no-daemon 2>/dev/null || gradle build -x test --no-daemon
+
+# === STAGE 2: RUNTIME ===
+FROM eclipse-temurin:21-jre-alpine
+RUN apk add --no-cache tini wget
+WORKDIR /app
+# bootJar/shadowJar = fat runnable jar (Step 4 decides the exact file)
+COPY --from=builder /app/build/libs/YOUR_JAR app.jar
+
+# Detective Step 5: YOUR_PORT (default 8080)
+EXPOSE 8080
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=75.0"
+
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD wget -qO- http://localhost:8080/actuator/health || exit 1
+
+ENTRYPOINT ["/sbin/tini", "--"]
+CMD ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]
+
+# === PLACEHOLDERS ===
+# YOUR_JAR = Step 4 (bootJar e.g. app-plain.jar EXCLUDED --- want the
+#            -boot.jar/shadow fat jar; use build/libs/*-all.jar for Micronaut)
+# Gradle cache (~/.gradle, GBs) stays in builder --- never COPY it.
+\end{lstlisting}
+
+\subsection{SPRING MAVEN DOCKERFILE}
+
+\begin{lstlisting}[style=dockerfile, caption={SPRING MAVEN DOCKERFILE}]
+# SPRING-MAVEN Production Dockerfile Template
+# Fill YOUR_* placeholders from detective steps
+
+# === STAGE 1: BUILD ===
+FROM maven:3.9-eclipse-temurin-21 AS builder
+WORKDIR /app
+
+# Detective Steps 1+3: wrapper pins Maven (use it when present)
+COPY pom.xml ./
+COPY .mvn ./.mvn 2>/dev/null; COPY mvnw ./ 2>/dev/null
+# Dependency layer first (cache: re-download only when pom changes)
+RUN ./mvnw -B dependency:go-offline 2>/dev/null || mvn -B dependency:go-offline
+
+COPY src ./src
+# Tests already pass in CI --- ship the jar, skip re-running here
+RUN ./mvnw -B package -DskipTests 2>/dev/null || mvn -B package -DskipTests
+
+# === STAGE 2: RUNTIME (JRE only --- JDK never ships) ===
+FROM eclipse-temurin:21-jre-alpine
+RUN apk add --no-cache tini wget
+WORKDIR /app
+COPY --from=builder /app/target/YOUR_JAR app.jar
+
+# Detective Step 5: YOUR_PORT (Spring default 8080)
+EXPOSE 8080
+
+# Detective Step 8: JVM respects the box (percentage, not fixed MB)
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=75.0"
+
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
+# Detective Step 6: actuator path needs the actuator dep --- else delete
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD wget -qO- http://localhost:8080/actuator/health || exit 1
+
+ENTRYPOINT ["/sbin/tini", "--"]
+CMD ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]
+
+# === PLACEHOLDERS ===
+# YOUR_JAR    = Step 4 jar name (e.g. app-1.0.0.jar) --- or use wildcard:
+#               COPY --from=builder /app/target/*.jar app.jar
+# YOUR_PORT   = Step 5 (server.port or 8080)
+# YOUR_HEALTH = Step 6 (/actuator/health needs actuator dep!)
+# Slow start? raise start-period (Spring needs 20-60s first knock delay)
+\end{lstlisting}
+
+\newpage
+
+\section{DOCKERIGNORE TEMPLATE}
+
+\begin{lstlisting}[style=shell, caption={DOCKERIGNORE}]
+# DOCKERIGNORE for Java Applications
+.git
+.gitignore
+.github/
+*.md
+docs/
+target/
+build/
+!pom.xml
+!build.gradle*
+out/
+*.class
+*.jar
+*.war
+.vscode/
+.idea/
+*.iml
+*.swp
+*~
+.DS_Store
+Dockerfile
+Dockerfile-1
+Dockerfile-2
+.dockerignore*
+compose.yaml
+docker-compose*.yml
+.env
+.env.*
+!.env.example
+.mvn/wrapper/*.jar
+gradle/wrapper/*.jar
+# KEEP wrappers (mvnw/gradlew scripts) --- ignore only their jars if vendored oddly
+# KEEP pom.xml + build.gradle* (builder needs manifests!)
+\end{lstlisting}
+\newpage
+
+% ============================================================
+% PART 4: ERROR CATALOG
+% ============================================================
+\section{ERROR CATALOG --- Java: Common Errors + Fixes}
+\subsection{BUILD ERRORS}
+\subsubsection{"Could not resolve dependencies / offline mode"}
+FIX: \texttt{dependency:go-offline} layer ran before sources existed --- correct\\
+order is pom/gradle files FIRST, then the offline step, then src.\\
+PROOF: Dockerfile order matches template (manifests -> offline -> src).\\
+\subsubsection{"invalid target release: 21" (or 17)}
+FIX: Builder JDK older than code. Match builder tag to Step 2\\
+(\texttt{maven:3.9-eclipse-temurin-21} for Java 21 code).\\
+PROOF: Step 2 grep vs builder FROM line.\\
+\subsubsection{"Unable to find main class" / jar runs nothing}
+FIX: Thin jar shipped (plain \texttt{jar} task, not bootJar/shadowJar).\\
+Gradle: need \texttt{bootJar}/\texttt{shadowJar} output; Maven: spring-boot repackage.\\
+PROOF: \texttt{jar tf app.jar | grep -i "main\textbackslash{}|BooT-INF"} --- fat jar has BOOT-INF/.\\
+\subsubsection{Quarkus "quarkus-run.jar not found"}
+FIX: Fast-jar layout: runner needs the WHOLE \texttt{quarkus-app/} dir, not\\
+one jar. \texttt{COPY --from=builder /app/target/quarkus-app/ ./}\\
+PROOF: Step 9 framework=quarkus -> copy the directory.\\
+\subsection{RUNTIME ERRORS}
+\subsubsection{Starts then OOMKilled (exit 137)}
+FIX: JVM ignored the box size. Set \texttt{JAVA\_OPTS}\\
+\texttt{-XX:MaxRAMPercentage=75.0} (Detective Step 8).\\
+PROOF: \texttt{docker stats} vs \texttt{-Xmx} default (1/4 of HOST ram --- too much).\\
+\subsubsection{Health never green (actuator 404)}
+FIX: Actuator dep missing --- \texttt{/actuator/health} doesn't exist without\\
+\texttt{spring-boot-starter-actuator}. Add dep OR point HEALTHCHECK at a real\\
+mapped path (Step 6).\\
+PROOF: \texttt{curl localhost:8080/actuator/health} on host first.\\
+\subsubsection{"connection refused" / slow start marked dead}
+FIX: Spring needs 20-60s to wake --- \texttt{start-period=30s} minimum,\\
+60s for big apps. Don't let the 2nd knock kill a booting app.\\
+PROOF: logs show \texttt{Started Application} AFTER failed knocks.\\
+\subsubsection{Port already bound / wrong port}
+FIX: \texttt{server.port} (Step 5) vs \texttt{-p} vs EXPOSE must agree three ways.\\
+PROOF: log line \texttt{Tomcat started on port(s): N} is the PEN.\\
+\newpage
+
+% ============================================================
+% PART 5: VERIFY CHECKLIST
+% ============================================================
+\section{VERIFY CHECKLIST --- Java (12 Steps)}
+\subsection{Step 1 --- BUILD \texttt{docker build -t my-java-app:1 .}}
+EXPECT green. ERROR wrong JDK $\rightarrow$ match Step 2. ERROR thin jar $\rightarrow$ bootJar/shadowJar.\\
+\subsection{Step 2 --- RUN \texttt{docker run -d -p 8080:8080 --name my-java-app my-java-app:1}}
+EXPECT stays up (slow start 20-60s is NORMAL --- wait before judging).\\
+\subsection{Step 3 --- HEALTH \texttt{curl -s localhost:8080/actuator/health}}
+EXPECT \texttt{\{"status":"UP"\}}. 404 $\rightarrow$ actuator dep missing (Step 6).\\
+\subsection{Step 4 --- LOGS \texttt{docker logs my-java-app}}
+EXPECT \texttt{Started Application} + \texttt{Tomcat started on port(s): 8080} (= PEN).\\
+\subsection{Step 5 --- TESTS OUTSIDE \texttt{./mvnw -B test} (or \texttt{./gradlew test})}
+EXPECT green --- proves toolchain.\\
+\subsection{Step 6 --- NO JDK IN BOX \texttt{docker run --rm my-java-app:1 which javac || echo CLEAN}}
+EXPECT \texttt{CLEAN} (JRE runner has no compiler).\\
+\subsection{Step 7 --- JAR LAYOUT \texttt{docker run --rm my-java-app:1 ls -la /app}}
+EXPECT exactly \texttt{app.jar} (+ \texttt{quarkus-app/} dir for Quarkus). No src/, no target/.\\
+\subsection{Step 8 --- NON-ROOT \texttt{docker exec my-java-app id}}
+EXPECT non-root app user.\\
+\subsection{Step 9 --- MEMORY \texttt{docker stats --no-stream my-java-app}}
+EXPECT stable under the box limit (MaxRAMPercentage respected, no 137).\\
+\subsection{Step 10 --- POLITE STOP \texttt{time docker stop my-java-app}}
+EXPECT quick (tini). Spring shutdown hooks finish flights first.\\
+\subsection{Step 11 --- SCAN \texttt{trivy image my-java-app:1}}
+EXPECT 0 HIGH/CRITICAL.\\
+\subsection{Step 12 --- CLEAN \texttt{docker stop my-java-app \&\& docker rm my-java-app}}
+\newpage
+
+% ============================================================
+% CLOSING
+% ============================================================
+\section{CLOSING}
+
+\vfill
+
+\begin{center}
+\textcolor{goblue}{\textbf{Reconnaissance First, Then Build, Then Verify!}}\\[0.3cm]
+\textcolor{codegray}{\textit{Production-Grade Always. From First Principles. Professional Hardening.}}
+\end{center}
+
+\end{document}

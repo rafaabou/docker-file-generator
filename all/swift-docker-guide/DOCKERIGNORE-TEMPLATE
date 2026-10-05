@@ -1,0 +1,16 @@
+# DOCKERIGNORE for Swift
+.git
+.github/
+*.md
+docs/
+.build/
+Tests/
+.vscode/
+Dockerfile*
+.dockerignore*
+compose.yaml
+docker-compose*.yml
+.env
+.env.*
+!.env.example
+# KEEP: Package.swift, Package.resolved (pins!), Sources/

@@ -1,0 +1,19 @@
+# DOCKERIGNORE for Clojure
+.git
+.github/
+*.md
+docs/
+target/
+classes/
+.vscode/
+.idea/
+.calva/
+.clj-kondo/
+Dockerfile*
+.dockerignore*
+compose.yaml
+docker-compose*.yml
+.env
+.env.*
+!.env.example
+# KEEP: project.clj / deps.edn, src/, resources/
