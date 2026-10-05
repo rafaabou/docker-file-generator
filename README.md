@@ -113,10 +113,45 @@ with a worked example in [`docs/RESOLVED-EXAMPLE.json`](docs/RESOLVED-EXAMPLE.js
 
 ## Requirements
 
-The generator needs Bash 4+ and standard Linux utilities. The test harness also
-needs `flock`; `docker`, `hadolint`, `shellcheck`, and `git` are optional.
 Generation and the test suite run offline. Image builds are offline only when
 base images, package indexes, and dependencies are already cached or vendored.
+
+### Tools
+
+| Tool | Why |
+| --- | --- |
+| `bash` 4+ | Wrapper + legacy renderer |
+| GNU coreutils, `grep`, `sed`, `awk`, `find` | Detection and generation |
+| `flock` | Parallel test harness |
+| `docker`, `docker compose` | Build/run checks, generated Compose images |
+| `hadolint` | Dockerfile lint |
+| `shellcheck` | Script lint |
+| `git` | Repo metadata for OCI labels / GitHub detection |
+| `curl` | Health and HTTP checks |
+| `python3` + `PyYAML`, `Jinja2`, `Click` | Python CLI and config manifest |
+
+Debian/Ubuntu:
+
+```bash
+sudo apt update
+sudo apt install -y bash docker.io docker-compose-plugin git curl util-linux shellcheck
+sudo apt install -y python3-yaml python3-jinja2 python3-click
+
+# hadolint if not in apt:
+sudo wget -O /usr/local/bin/hadolint \
+  https://github.com/hadolint/hadolint/releases/download/v2.12.0/hadolint-Linux-x86_64
+sudo chmod +x /usr/local/bin/hadolint
+```
+
+Quick check:
+
+```bash
+bash --version && docker --version && hadolint --version && shellcheck --version && flock --version
+python3 -c "import yaml, jinja2, click; print('python deps ok')"
+```
+
+`docker`, `hadolint`, `shellcheck`, and `git` are optional: the generator still
+works without them; the matching checks are skipped or the metadata is blank.
 
 Generated Compose files bind the app to `127.0.0.1` by default. Set
 `COMPOSE_BIND=0.0.0.0` only when remote host access is intentional. PHP images

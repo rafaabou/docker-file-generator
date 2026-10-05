@@ -52,10 +52,11 @@ def health():
 EOF
 ```
 
-Run the generator:
+Run the generator from this repository root on the example project:
 
 ```bash
-bash /home/antix/explain/create-dockerfile.sh --no-dockerfile-2 --fast
+cd /path/to/docker-file-generator
+bash ./create-dockerfile.sh ~/my-app --no-dockerfile-2 --fast
 ```
 
 Expected console end:
@@ -71,22 +72,23 @@ SUMMARY
   Health:       /health
 ```
 
-Build and run:
+Back in the example project, build and run:
 
 ```bash
+cd ~/my-app
 docker build -t my-app:1 -f Dockerfile-1 .
 docker run --rm -p 5001:5001 my-app:1
 curl -s localhost:5001/health
 ```
 
-See what got detected and why:
+From the repository root, inspect it:
 
 ```bash
 python3 -m docker_file_generator config show ~/my-app
 python3 -m docker_file_generator explain defaults.port ~/my-app
 ```
 
-Add YAML configuration only when you need to override detection:
+Same from the repository root, add YAML configuration only to override detection:
 
 ```bash
 python3 -m docker_file_generator init ~/my-app
@@ -100,53 +102,53 @@ python3 -m docker_file_generator generate ~/my-app --no-dockerfile-2 --fast
 The project is here:
 
 ```text
-/home/antix/explain/
+/path/to/docker-file-generator/
 ```
 
 Use this file for normal projects:
 
 ```text
-/home/antix/explain/create-dockerfile.sh
+./create-dockerfile.sh
 ```
 
 The Python CLI (same generator, Click interface):
 
 ```text
-/home/antix/explain/docker_file_generator/
-/home/antix/explain/config/defaults.yaml
-/home/antix/explain/docs/CONFIGURATION.md
-/home/antix/explain/docs/RESOLVED-EXAMPLE.json
+./docker_file_generator/
+./config/defaults.yaml
+./docs/CONFIGURATION.md
+./docs/RESOLVED-EXAMPLE.json
 ```
 
 The Bash renderer the wrapper falls back to:
 
 ```text
-/home/antix/explain/legacy/create-dockerfile-legacy.sh
+./legacy/create-dockerfile-legacy.sh
 ```
 
 Use these files for testing the generator:
 
 ```text
-/home/antix/explain/all/dockerfile-tests/run-all.sh
-/home/antix/explain/all/dockerfile-tests/certify-all.sh
-/home/antix/explain/all/dockerfile-tests/golden-corpus.sh
-/home/antix/explain/all/dockerfile-tests/sync-copies.sh
-/home/antix/explain/all/dockerfile-tests/run-all-keep.sh
-/home/antix/explain/tests/
+./all/dockerfile-tests/run-all.sh
+./all/dockerfile-tests/certify-all.sh
+./all/dockerfile-tests/golden-corpus.sh
+./all/dockerfile-tests/sync-copies.sh
+./all/dockerfile-tests/run-all-keep.sh
+./tests/
 ```
 
 Documentation files:
 
 ```text
-/home/antix/explain/README.md
-/home/antix/explain/CHANGES.md
-/home/antix/explain/any-repo-any-language.md
+./README.md
+./CHANGES.md
+./any-repo-any-language.md
 ```
 
 Service projects are here:
 
 ```text
-/home/antix/explain/src/
+./src/
 ```
 
 ## 2. Generate Dockerfiles
@@ -168,31 +170,31 @@ cd /path/to/your/project
 Preview detection without writing files:
 
 ```bash
-bash /home/antix/explain/create-dockerfile.sh --dry-run
+bash ./create-dockerfile.sh /path/to/your/project --dry-run
 ```
 
 Generate the production source-build Dockerfile:
 
 ```bash
-bash /home/antix/explain/create-dockerfile.sh --no-dockerfile-2
+bash ./create-dockerfile.sh /path/to/your/project --no-dockerfile-2
 ```
 
 Generate both source and release variants:
 
 ```bash
-bash /home/antix/explain/create-dockerfile.sh
+bash ./create-dockerfile.sh /path/to/your/project
 ```
 
 Generate faster without Docker and hadolint checks:
 
 ```bash
-bash /home/antix/explain/create-dockerfile.sh --no-dockerfile-2 --fast
+bash ./create-dockerfile.sh /path/to/your/project --no-dockerfile-2 --fast
 ```
 
 Show every option:
 
 ```bash
-bash /home/antix/explain/create-dockerfile.sh --help
+bash ./create-dockerfile.sh /path/to/your/project --help
 ```
 
 ### Generated files
@@ -214,7 +216,7 @@ Dockerfile-2
 From the project root, run the same generation through the Click CLI:
 
 ```bash
-cd /home/antix/explain
+cd <path-to-docker-file-generator>
 python3 -m docker_file_generator generate /path/to/your/project --no-dockerfile-2 --fast
 ```
 
@@ -257,7 +259,7 @@ environment, and both read `dockerfile.yaml` / `dockerfile.conf` the same way.
 Generate a Compose file with detected backing services:
 
 ```bash
-bash /home/antix/explain/create-dockerfile.sh --compose --no-dockerfile-2
+bash ./create-dockerfile.sh /path/to/your/project --compose --no-dockerfile-2
 ```
 
 This creates:
@@ -302,7 +304,7 @@ docker compose --env-file .env -f compose.yaml down
 Application ports bind to `127.0.0.1` by default. Only expose them externally when you understand the risk:
 
 ```bash
-COMPOSE_BIND=0.0.0.0 bash /home/antix/explain/create-dockerfile.sh --compose --no-dockerfile-2
+COMPOSE_BIND=0.0.0.0 bash ./create-dockerfile.sh /path/to/your/project --compose --no-dockerfile-2
 ```
 
 Do not put passwords in Dockerfile files. Put required secrets in `.env`, a secret manager, or the deployment platform.
@@ -312,31 +314,31 @@ Do not put passwords in Dockerfile files. Put required secrets in `.env`, a secr
 Override the port and health route when automatic detection is wrong:
 
 ```bash
-PORT=8080 HEALTH=/health bash /home/antix/explain/create-dockerfile.sh --no-dockerfile-2
+PORT=8080 HEALTH=/health bash ./create-dockerfile.sh /path/to/your/project --no-dockerfile-2
 ```
 
 Set a stop signal:
 
 ```bash
-STOPSIGNAL=SIGTERM bash /home/antix/explain/create-dockerfile.sh --no-dockerfile-2
+STOPSIGNAL=SIGTERM bash ./create-dockerfile.sh /path/to/your/project --no-dockerfile-2
 ```
 
 Use the same values with Compose:
 
 ```bash
-PORT=8080 HEALTH=/health COMPOSE_BIND=127.0.0.1 bash /home/antix/explain/create-dockerfile.sh --compose --no-dockerfile-2
+PORT=8080 HEALTH=/health COMPOSE_BIND=127.0.0.1 bash ./create-dockerfile.sh /path/to/your/project --compose --no-dockerfile-2
 ```
 
 Create an editable configuration file:
 
 ```bash
-bash /home/antix/explain/create-dockerfile.sh --init --no-dockerfile-2
+bash ./create-dockerfile.sh /path/to/your/project --init --no-dockerfile-2
 ```
 
 Edit the generated `dockerfile.conf`, then run again:
 
 ```bash
-bash /home/antix/explain/create-dockerfile.sh --no-dockerfile-2
+bash ./create-dockerfile.sh /path/to/your/project --no-dockerfile-2
 ```
 
 The configuration file supports:
@@ -353,7 +355,7 @@ STOPSIGNAL=SIGTERM
 everything the legacy file could plus images, frameworks and backing services:
 
 ```bash
-cd /home/antix/explain
+cd <path-to-docker-file-generator>
 python3 -m docker_file_generator init /home/antix/my-project
 ```
 
@@ -447,7 +449,7 @@ path was taken.
 Generate one Dockerfile for every detected application:
 
 ```bash
-bash /home/antix/explain/create-dockerfile.sh --all --no-dockerfile-2
+bash ./create-dockerfile.sh /path/to/your/project --all --no-dockerfile-2
 ```
 
 `--all` and `--compose` cannot be used together. Run `--compose` separately inside each app directory.
@@ -455,7 +457,7 @@ bash /home/antix/explain/create-dockerfile.sh --all --no-dockerfile-2
 Check all child projects:
 
 ```bash
-bash /home/antix/explain/create-dockerfile.sh --all --check
+bash ./create-dockerfile.sh /path/to/your/project --all --check
 ```
 
 ## 6. Extra Dockerfile instructions
@@ -463,19 +465,19 @@ bash /home/antix/explain/create-dockerfile.sh --all --check
 Add an extra file:
 
 ```bash
-EXTRA_COPY='COPY ca.crt /usr/local/share/ca-certificates/' bash /home/antix/explain/create-dockerfile.sh --no-dockerfile-2
+EXTRA_COPY='COPY ca.crt /usr/local/share/ca-certificates/' bash ./create-dockerfile.sh /path/to/your/project --no-dockerfile-2
 ```
 
 Add an extra build command:
 
 ```bash
-EXTRA_RUN='RUN apk add --no-cache ffmpeg' bash /home/antix/explain/create-dockerfile.sh --no-dockerfile-2
+EXTRA_RUN='RUN apk add --no-cache ffmpeg' bash ./create-dockerfile.sh /path/to/your/project --no-dockerfile-2
 ```
 
 Add an allowed top-level instruction:
 
 ```bash
-EXTRA_DIRECTIVES='SHELL ["/bin/bash", "-c"]' bash /home/antix/explain/create-dockerfile.sh --no-dockerfile-2
+EXTRA_DIRECTIVES='SHELL ["/bin/bash", "-c"]' bash ./create-dockerfile.sh /path/to/your/project --no-dockerfile-2
 ```
 
 Allowed directives are `ADD`, `ONBUILD`, `SHELL`, `STOPSIGNAL`, `LABEL`, `ENV`, `ARG`, `EXPOSE`, `VOLUME`, `WORKDIR`, `USER`, and `HEALTHCHECK`.
@@ -487,13 +489,13 @@ The generator does not automatically emit `ADD`.
 Dockerfile-2 can use a release URL:
 
 ```bash
-D2_ASSET_URL='https://get.helm.sh/app-v$TAG-linux-$ARCH_SUBSTR.tar.gz' bash /home/antix/explain/create-dockerfile.sh
+D2_ASSET_URL='https://get.helm.sh/app-v$TAG-linux-$ARCH_SUBSTR.tar.gz' bash ./create-dockerfile.sh /path/to/your/project
 ```
 
 Add a checksum URL:
 
 ```bash
-D2_ASSET_SHA_URL='https://get.helm.sh/app-v$TAG-linux-$ARCH_SUBSTR.tar.gz.sha256' bash /home/antix/explain/create-dockerfile.sh
+D2_ASSET_SHA_URL='https://get.helm.sh/app-v$TAG-linux-$ARCH_SUBSTR.tar.gz.sha256' bash ./create-dockerfile.sh /path/to/your/project
 ```
 
 Use a fixed release instead of the moving `latest` release whenever possible.
@@ -560,7 +562,7 @@ Python-side tests (unit, detection parity, render parity, console parity,
 migration matrix, generated docs):
 
 ```bash
-cd /home/antix/explain
+cd <path-to-docker-file-generator>
 python3 -m pytest tests -q
 ```
 
@@ -580,31 +582,31 @@ KEEP_FIXTURES=/tmp/fixtures bash all/dockerfile-tests/run-all-keep.sh
 Run the fast 306-case suite:
 
 ```bash
-bash /home/antix/explain/all/dockerfile-tests/run-all.sh
+bash ./all/dockerfile-tests/run-all.sh
 ```
 
 Run selected tests:
 
 ```bash
-bash /home/antix/explain/all/dockerfile-tests/run-all.sh --filter 'python|php'
+bash ./all/dockerfile-tests/run-all.sh --filter 'python|php'
 ```
 
 Run four workers:
 
 ```bash
-bash /home/antix/explain/all/dockerfile-tests/run-all.sh --jobs 4
+bash ./all/dockerfile-tests/run-all.sh --jobs 4
 ```
 
 Run all external checks:
 
 ```bash
-FULL=1 bash /home/antix/explain/all/dockerfile-tests/run-all.sh
+FULL=1 bash ./all/dockerfile-tests/run-all.sh
 ```
 
 Run the small real-image E2E suite:
 
 ```bash
-E2E=1 bash /home/antix/explain/all/dockerfile-tests/run-all.sh
+E2E=1 bash ./all/dockerfile-tests/run-all.sh
 ```
 
 ## 10. Run the 15-target certification
@@ -612,37 +614,37 @@ E2E=1 bash /home/antix/explain/all/dockerfile-tests/run-all.sh
 Certify every supported target:
 
 ```bash
-bash /home/antix/explain/all/dockerfile-tests/certify-all.sh
+bash ./all/dockerfile-tests/certify-all.sh
 ```
 
 Certify selected targets:
 
 ```bash
-CERTIFY_TARGETS=python,ruby,php bash /home/antix/explain/all/dockerfile-tests/certify-all.sh
+CERTIFY_TARGETS=python,ruby,php bash ./all/dockerfile-tests/certify-all.sh
 ```
 
 Keep all build logs:
 
 ```bash
-CERTIFY_KEEP_WORK=1 bash /home/antix/explain/all/dockerfile-tests/certify-all.sh
+CERTIFY_KEEP_WORK=1 bash ./all/dockerfile-tests/certify-all.sh
 ```
 
 Set a build timeout:
 
 ```bash
-CERTIFY_BUILD_TIMEOUT=1800 bash /home/antix/explain/all/dockerfile-tests/certify-all.sh
+CERTIFY_BUILD_TIMEOUT=1800 bash ./all/dockerfile-tests/certify-all.sh
 ```
 
 Require Docker networking to be disabled:
 
 ```bash
-CERTIFY_OFFLINE=1 bash /home/antix/explain/all/dockerfile-tests/certify-all.sh
+CERTIFY_OFFLINE=1 bash ./all/dockerfile-tests/certify-all.sh
 ```
 
 Use a different generator copy:
 
 ```bash
-CERTIFY_GENERATOR=/path/to/create-dockerfile.sh bash /home/antix/explain/all/dockerfile-tests/certify-all.sh
+CERTIFY_GENERATOR=/path/to/create-dockerfile.sh bash ./all/dockerfile-tests/certify-all.sh
 ```
 
 The certification result is a matrix with these columns:
@@ -658,7 +660,7 @@ backing-service overrides):
 
 ```bash
 CERTIFY_CONFIG=all/dockerfile-tests/configs/non-default.yaml \
-  bash /home/antix/explain/all/dockerfile-tests/certify-all.sh
+  bash ./all/dockerfile-tests/certify-all.sh
 ```
 
 ## 11. Static checks
@@ -666,16 +668,16 @@ CERTIFY_CONFIG=all/dockerfile-tests/configs/non-default.yaml \
 Check Bash syntax:
 
 ```bash
-bash -n /home/antix/explain/create-dockerfile.sh
-bash -n /home/antix/explain/all/dockerfile-tests/run-all.sh
-bash -n /home/antix/explain/all/dockerfile-tests/certify-all.sh
+bash -n ./create-dockerfile.sh
+bash -n ./all/dockerfile-tests/run-all.sh
+bash -n ./all/dockerfile-tests/certify-all.sh
 ```
 
 Run ShellCheck when installed:
 
 ```bash
-shellcheck -S warning /home/antix/explain/create-dockerfile.sh
-shellcheck -S warning /home/antix/explain/all/dockerfile-tests/run-all.sh
+shellcheck -S warning ./create-dockerfile.sh
+shellcheck -S warning ./all/dockerfile-tests/run-all.sh
 ```
 
 Run hadolint when installed:
@@ -707,13 +709,13 @@ Do not call an image production-ready only because it builds. Also run the appli
 If generation fails, run the fast preview:
 
 ```bash
-bash /home/antix/explain/create-dockerfile.sh --dry-run --no-dockerfile-2
+bash ./create-dockerfile.sh /path/to/your/project --dry-run --no-dockerfile-2
 ```
 
 If generation differs from the expected result:
 
 ```bash
-bash /home/antix/explain/create-dockerfile.sh --check --no-dockerfile-2
+bash ./create-dockerfile.sh /path/to/your/project --check --no-dockerfile-2
 ```
 
 If a container exits, inspect it:
@@ -744,7 +746,7 @@ migrated, and each plugin is verified against it byte for byte - generated files
 and console output - across a 269-project corpus:
 
 ```bash
-python3 /home/antix/explain/tests/parity_corpus.py --corpus /tmp/fixtures/all --console
+python3 ./tests/parity_corpus.py --corpus /tmp/fixtures/all --console
 ```
 
 When no YAML file and no `dockerfile.conf` exist, generation is byte-identical to
