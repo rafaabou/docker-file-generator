@@ -13,8 +13,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..detection.common import EXCLUDED_DIRS, detect_data_dirs, detect_health_endpoint, port_from, volume_line
-from .postprocess import EnvScan, Render, RenderOptions, finalize, health_block, regex_names, sanitize
 from .java_lang import JAR_SELECT_GRADLE, gradle_version, java_major
+from .postprocess import EnvScan, Render, RenderOptions, finalize, health_block, regex_names, sanitize
 
 # ---------- Kotlin ----------
 

@@ -4,7 +4,8 @@ import re
 from pathlib import Path
 from typing import Any
 
-from jinja2 import Environment, FileSystemLoader, StrictUndefined, TemplateError as JinjaError, TemplateNotFound
+from jinja2 import Environment, FileSystemLoader, StrictUndefined, TemplateNotFound
+from jinja2 import TemplateError as JinjaError
 
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates" / "fragments"
 FORBIDDEN = (

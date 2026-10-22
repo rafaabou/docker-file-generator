@@ -12,7 +12,6 @@ from pathlib import Path
 import pytest
 
 from docker_file_generator.plugins.python import GenerateRequest, PythonPlugin
-from docker_file_generator.render import console
 
 LEGACY = Path(__file__).resolve().parent.parent / "legacy" / "create-dockerfile-legacy.sh"
 pytestmark = pytest.mark.skipif(not LEGACY.is_file(), reason="legacy renderer not available")

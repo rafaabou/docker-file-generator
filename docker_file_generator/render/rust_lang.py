@@ -98,9 +98,11 @@ def rust_image(root: Path, default: str = "rust:1.89-alpine") -> tuple[str, str]
     toolchain = root / "rust-toolchain.toml"
     if toolchain.is_file():
         match = re.search(r'^channel\s*=\s*"([^"]+)"', toolchain.read_text(encoding="utf-8", errors="replace"), re.MULTILINE)
-        if match and re.match(r"[0-9]+\.[0-9]+", match.group(1)):
-            # RUST_VER is a bare version; the template prefixes "rust:".
-            return f"rust:{re.match(r'([0-9]+\.[0-9]+)', match.group(1)).group(1)}-alpine", "registry default"
+        if match:
+            version = re.match(r"([0-9]+\.[0-9]+)", match.group(1))
+            if version:
+                # RUST_VER is a bare version; the template prefixes "rust:".
+                return f"rust:{version.group(1)}-alpine", "registry default"
     return default, "registry default"
 
 

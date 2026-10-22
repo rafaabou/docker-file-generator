@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip ruff
+      - run: ruff check docker_file_generator tests
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -e . pytest
+      - run: python -m pytest tests -q
+
+  bash-suite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -e . pytest
+      - run: bash all/dockerfile-tests/run-all.sh --jobs 4
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip build
+      - run: python -m build --wheel
+      - name: Check packaged fragments
+        run: |
+          python - <<'PY'
+          import glob, zipfile
+          wheel = glob.glob("dist/*.whl")[0]
+          names = zipfile.ZipFile(wheel).namelist()
+          expected = {
+              "docker_file_generator/templates/fragments/labels.j2",
+              "docker_file_generator/templates/fragments/healthcheck.j2",
+          }
+          missing = expected - set(names)
+          if missing:
+              raise SystemExit(f"missing from wheel: {sorted(missing)}")
+          PY
+      - name: Install and smoke-test the wheel
+        run: |
+          python -m pip install dist/*.whl
+          cd /tmp
+          python -m docker_file_generator --version
+          mkdir -p /tmp/svc
+          printf 'flask==3.0.3\n' > /tmp/svc/requirements.txt
+          printf 'from flask import Flask\napp = Flask(__name__)\n' > /tmp/svc/app.py
+          cd /tmp/svc
+          python -m docker_file_generator generate . --no-dockerfile-2 --fast
+          test -f Dockerfile-1

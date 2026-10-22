@@ -9,26 +9,22 @@ producing a weaker result.
 
 from __future__ import annotations
 
-import shutil
-import subprocess
+import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..detection.python_lang import detect_python, has_python_files
 from ..render import console
-from ..render.go_lang import detect_go, render_go
-from ..render.java_lang import detect_java, render_java
-from ..render.ruby_lang import detect_ruby, render_ruby
-from ..render.rust_lang import RustFacts, detect_rust, detects_rust, render_rust
-from ..render.generic_lang import GenericFacts, detect_generic, detects_generic, render_generic
-import click
-import os
-import re
-
+from ..render.csharp_php_lang import (
+    detect_csharp,
+    detect_php,
+    detects_csharp,
+    detects_php,
+    render_csharp,
+    render_php,
+)
 from ..render.fpv_lang import (
-    ClojureFacts,
-    ElixirFacts,
-    HaskellFacts,
     detect_clojure,
     detect_elixir,
     detect_haskell,
@@ -39,44 +35,34 @@ from ..render.fpv_lang import (
     render_elixir,
     render_haskell,
 )
+from ..render.generic_lang import detect_generic, render_generic
+from ..render.go_lang import detect_go, render_go
+from ..render.java_lang import detect_java, render_java
 from ..render.jvm_lang import (
-    KotlinFacts,
-    ScalaFacts,
-    SwiftFacts,
     detect_kotlin,
     detect_scala,
     detect_swift,
-    java_major,
     detects_kotlin,
     detects_scala,
     detects_swift,
+    java_major,
     render_kotlin,
     render_scala,
     render_swift,
 )
 from ..render.node_lang import (
-    NodeFacts,
-    SpaFacts,
     detect_node,
     detect_spa,
-    node_image_notes,
     detects_node,
     is_spa,
+    node_image_notes,
     render_node,
     render_spa,
     spa_server_warning,
 )
-from ..render.csharp_php_lang import (
-    CSharpFacts,
-    PhpFacts,
-    detect_csharp,
-    detect_php,
-    detects_csharp,
-    detects_php,
-    render_csharp,
-    render_php,
-)
 from ..render.python_dockerfile import RenderOptions, build_dockerfile_1, detect_env_names, detect_localhost_defaults
+from ..render.ruby_lang import detect_ruby, render_ruby
+from ..render.rust_lang import detect_rust, detects_rust, render_rust
 
 FALLBACK_EXIT = 20
 LANGUAGE_MANAGERS = ("environment", "project config", "CLI", "legacy dockerfile.conf")
@@ -141,14 +127,14 @@ def apply_image_overrides(language: str, facts, images: dict[str, str]) -> None:
 def header_lines(emit: list[str], request: GenerateRequest) -> None:
     """Console up to (and including) the GENERATING DOCKERFILE banner."""
     emit.extend(console.identity_lines())
+    if request.dry_run:
+        emit.append("(dry-run: files will be removed after preview)")
     emit.append(console.BAR)
     emit.append("UNIVERSAL DOCKERFILE GENERATOR")
     emit.append(console.BAR)
     emit.append("")
     if not request.fast:
         emit.extend(console.host_tools_lines())
-    if request.dry_run:
-        emit.append("(dry-run: files will be removed after preview)")
 
 
 def footer_lines(emit: list[str], request: GenerateRequest, root: Path, result, *, language: str, framework: str, port: str, health: str, guessed: list[str]) -> None:
@@ -175,25 +161,28 @@ def footer_lines(emit: list[str], request: GenerateRequest, root: Path, result, 
     emit.append("")
 
     emit.extend(console.summary_lines_raw(language, framework, port, health, guessed))
-    emit.extend(
-        console.next_steps_lines(
-            port,
-            health,
-            result.env_names,
-            result.env_secret_names,
-            result.secret_flags,
-            result.registry_notice,
-            framework,
+    if not request.init:
+        emit.extend(
+            console.next_steps_lines(
+                port,
+                health,
+                result.env_names,
+                result.env_secret_names,
+                result.secret_flags,
+                result.registry_notice,
+                framework,
+            )
         )
-    )
-    if not request.dry_run:
-        emit.extend(console.static_check_lines(root, request.fast))
+        if not request.dry_run:
+            emit.extend(console.static_check_lines(root, request.fast))
 
 
 def write_init(root: Path, language: str, manager: str, port: str, health: str, dry_run: bool) -> list[str]:
+    # The Bash renderer only records a package manager for Python and Node.
+    manager_note = f" manager={manager}" if language in {"python", "node"} and manager else ""
     text = (
         "# dockerfile.conf - overrides for create-dockerfile.sh (edit + re-run to apply)\n"
-        f"# Detected: language={language} manager={manager} (info only - only PORT/HEALTH/STOPSIGNAL below are applied)\n"
+        f"# Detected: language={language}{manager_note} (info only - only PORT/HEALTH/STOPSIGNAL below are applied)\n"
         f"PORT={port}\n"
         f"HEALTH={health}\n"
         "# STOPSIGNAL=SIGTERM (uncomment to pin; empty = Docker default SIGTERM)\n"

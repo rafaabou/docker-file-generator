@@ -41,22 +41,22 @@ Docker File Generator supports 15 languages and targets:
 The entrypoint is unchanged:
 
     cd ~/my-project
-    bash ~/explain/create-dockerfile.sh          # detect + generate + verify
-    bash ~/explain/create-dockerfile.sh --help   # all flags
+    bash /path/to/docker-file-generator/create-dockerfile.sh          # detect + generate + verify
+    bash /path/to/docker-file-generator/create-dockerfile.sh --help   # all flags
 
-`create-dockerfile.sh` is now a thin compatibility wrapper. It routes each
-project to a Python plugin when one is registered and certified for that
-language, and to the Bash renderer otherwise (Dockerfile-2 release assets,
-`--compose`, `--check` drift detection and monorepo mode are still served by
-Bash, and the wrapper falls back automatically for any of them). The Bash
-renderer itself is kept, unchanged, in
+`create-dockerfile.sh` is a thin compatibility wrapper. Dockerfile-1-only
+runs (`--no-dockerfile-2`, without `--compose`, `--check`, or `--all`) go to
+the matching Python plugin for all 15 targets. Dockerfile-2 release assets,
+`--compose`, `--check` drift detection and monorepo mode go straight to the
+Bash renderer, which still owns those modes. The Bash renderer itself is kept,
+unchanged, in
 [`legacy/create-dockerfile-legacy.sh`](legacy/create-dockerfile-legacy.sh).
 
 ### Python CLI
 
 The same generator is available directly through Click:
 
-    cd ~/explain
+    cd /path/to/docker-file-generator
     python3 -m docker_file_generator --help
     python3 -m docker_file_generator generate ~/my-project --no-dockerfile-2 --fast
     python3 -m docker_file_generator validate ~/my-project
@@ -77,6 +77,10 @@ Configuration is layered YAML, highest precedence last:
 4. `dockerfile.yaml` in the project
 5. environment variables (`PORT`, `HEALTH`, `STOPSIGNAL`, `COMPOSE_BIND`, ...)
 6. CLI flags
+
+The checked-in `config/defaults.yaml` is a generated mirror of the registry
+defaults. Installed wheels do not need it: the registry values are built in
+and identical, and the Python CLI works without the file.
 
 Validation is strict: unknown keys, duplicate keys, wrong types and
 out-of-range values fail with the file and line, before any file is written.
@@ -161,44 +165,52 @@ Full command reference: [`USER-GUIDE.md`](USER-GUIDE.md).
 
 ## Migration compatibility contract
 
-The Bash renderer in `legacy/` is the compatibility baseline. Every migrated
-plugin is verified against it byte for byte - generated files and console
-output - over a 269-project corpus captured from the regression suite:
+The Bash renderer in `legacy/` is the compatibility baseline. All 15 Python
+plugins are verified against it byte for byte for Dockerfile-1 files and
+console output by `tests/test_cli_language_parity.py`:
+
+    python3 -m pytest tests/test_cli_language_parity.py -q
+
+With no YAML or `dockerfile.conf` present, Dockerfile-1 generation is
+byte-identical to the Bash renderer. A migrated language can be rolled back at
+any time: the wrapper sends Bash-owned modes straight to the Bash renderer, so
+no project configuration has to change.
+
+The historical whole-corpus comparison tool is still available:
 
     python3 tests/parity_corpus.py --corpus /tmp/fixtures/all --console
 
-With no YAML or `dockerfile.conf` present, generation is byte-identical to the
-Bash renderer. A migrated language can be rolled back at any time: the wrapper
-falls back to Bash for any invocation a plugin declines, so no project
-configuration has to change.
+It expects a directory of fixture projects. `golden-corpus.sh` writes a
+checksum manifest of the regression outputs, not the fixture sources, so the
+`/tmp/fixtures/all` corpus has to be populated separately.
 
 Regenerate the baseline corpus with:
 
-    bash ~/explain/all/dockerfile-tests/golden-corpus.sh
+    bash ./all/dockerfile-tests/golden-corpus.sh
 
 The resulting manifest is:
 
-    ~/explain/all/dockerfile-tests/golden/manifest.tsv
+    ./all/dockerfile-tests/golden/manifest.tsv
 
 Do not hand-edit that manifest; it is generated evidence, not configuration.
 
 ## Tests
 
-    bash ~/explain/all/dockerfile-tests/run-all.sh          # 306 cases
-    python3 -m pytest tests -q                             # Python unit + parity tests
-    bash ~/explain/all/dockerfile-tests/sync-copies.sh --check   # mirror parity
-    FULL=1 bash ~/explain/all/dockerfile-tests/run-all.sh   # + docker/hadolint checks
-    E2E=1  bash ~/explain/all/dockerfile-tests/run-all.sh   # + really build+run 5 images
+    bash ./all/dockerfile-tests/run-all.sh                # 306 cases
+    python3 -m pytest tests -q                            # Python unit + parity tests
+    bash ./all/dockerfile-tests/sync-copies.sh --check    # mirror parity
+    FULL=1 bash ./all/dockerfile-tests/run-all.sh         # + docker/hadolint checks
+    E2E=1  bash ./all/dockerfile-tests/run-all.sh         # + really build+run 5 images
 
 On failure the temp workspace path is printed and kept for debugging;
 on success it is cleaned automatically and `ALL TESTS OK` is printed.
 
 ## 15-target certification
 
-    bash ~/explain/all/dockerfile-tests/certify-all.sh
-    CERTIFY_TARGETS=python,ruby bash ~/explain/all/dockerfile-tests/certify-all.sh
+    bash ./all/dockerfile-tests/certify-all.sh
+    CERTIFY_TARGETS=python,ruby bash ./all/dockerfile-tests/certify-all.sh
     CERTIFY_CONFIG=all/dockerfile-tests/configs/non-default.yaml \
-        bash ~/explain/all/dockerfile-tests/certify-all.sh   # non-default config
+        bash ./all/dockerfile-tests/certify-all.sh   # non-default config
 
 The certification runner builds real Dockerfile-1 images, runs HTTP or CLI
 fixtures, checks health/root behavior, and prints a PASS/FAIL matrix for all
@@ -208,7 +220,7 @@ Docker's network to be disabled. Online certification is currently 15/15;
 offline image builds require dependencies and package indexes to be cached or
 vendored.
 
-History: see CHANGES.md. Master copy lives in `~/explain/`; byte-identical
-service-local copies are in `src/chartmuseum/`, `src/virtual-worker/`,
-`src/virtual-customer/`, `src/store-front/`, and `src/store-admin/`
-(originals kept as `*.pre-refresh`).
+History: see CHANGES.md. This repository is the source of truth. Service-local
+copies are generated by `all/dockerfile-tests/sync-copies.sh` and are in
+`src/chartmuseum/`, `src/virtual-worker/`, `src/virtual-customer/`,
+`src/store-front/`, and `src/store-admin/` (originals kept as `*.pre-refresh`).

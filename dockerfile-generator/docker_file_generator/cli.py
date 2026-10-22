@@ -11,11 +11,10 @@ from . import __version__
 from .config import ConfigError, load_config
 from .docs import reference_markdown, resolved_example, sample_keys, starter_yaml
 from .manifest import build_manifest, manifest_json
-from .plugins.python import GenerateRequest, PythonPlugin, Unsupported
+from .plugins.languages import GenerateRequest, Unsupported, plugin_for
 from .registry import OPTIONS_BY_KEY
 from .routing import route
 from .templating import FragmentError
-
 
 FALLBACK_EXIT = 20
 
@@ -131,9 +130,12 @@ def generate(path: str | None, dry_run: bool, check_mode: bool, no_dockerfile_2:
         images=overrides("images."),
         backing=overrides("backing_services."),
     )
-    plugin = PythonPlugin()
+    plugin = plugin_for(decision.language)
+    if plugin is None:
+        click.echo(f"[INFO] no plugin for {decision.language}; using the Bash renderer", err=True)
+        raise SystemExit(FALLBACK_EXIT)
     if not plugin.detects(root):
-        click.echo("[INFO] python plugin does not claim this project; using the Bash renderer", err=True)
+        click.echo(f"[INFO] {decision.language} plugin does not claim this project; using the Bash renderer", err=True)
         raise SystemExit(FALLBACK_EXIT)
     try:
         plugin.run(request)
@@ -259,42 +261,6 @@ def explain(key: str, path: str | None, config_path: str | None, no_config: bool
         _explain(_load(path, config_path, no_config), key)
     except (ConfigError, FragmentError) as exc:
         raise click.ClickException(str(exc)) from exc
-
-
-@cli.command()
-@click.argument("path", required=False, type=click.Path(file_okay=False))
-@config_options
-def check(path: str | None, config_path: str | None, no_config: bool, validate_config: bool, print_config: bool, explain_key: str | None) -> None:
-    """Check whether generated output matches detection."""
-    try:
-        config = _load(path, config_path, no_config)
-        if explain_key:
-            _explain(config, explain_key)
-            return
-        if print_config:
-            click.echo(manifest_json(build_manifest(config)), nl=False)
-            return
-    except (ConfigError, FragmentError) as exc:
-        raise click.ClickException(str(exc)) from exc
-    raise click.ClickException("check migration is not implemented yet")
-
-
-@cli.command()
-@click.argument("path", required=False, type=click.Path(file_okay=False))
-@config_options
-def certify(path: str | None, config_path: str | None, no_config: bool, validate_config: bool, print_config: bool, explain_key: str | None) -> None:
-    """Run the language certification suite."""
-    try:
-        config = _load(path, config_path, no_config)
-        if explain_key:
-            _explain(config, explain_key)
-            return
-        if print_config:
-            click.echo(manifest_json(build_manifest(config)), nl=False)
-            return
-    except (ConfigError, FragmentError) as exc:
-        raise click.ClickException(str(exc)) from exc
-    raise click.ClickException("certification integration is not implemented yet")
 
 
 def main() -> None:

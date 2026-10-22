@@ -23,13 +23,10 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..detection.common import volume_line
 from .python_dockerfile import (
     SECRET_FILES,
     SECRET_FLAG_IDS,
     RenderOptions,
-    RenderResult,
-    detect_env_names,
     detect_localhost_defaults,
 )
 
@@ -163,6 +160,7 @@ def apply_overrides(text: str, options: RenderOptions, detected_port: str, detec
         text = re.sub(r"^(EXPOSE )[0-9]+(.*)$", rf"\g<1>{options.port}\g<2>", text, flags=re.MULTILINE)
         text = re.sub(r'("--port", ")[0-9]+', rf"\g<1>{options.port}", text)
         text = re.sub(r"listen [0-9]+;", f"listen {options.port};", text)
+        text = re.sub(r"(ASPNETCORE_URLS=http://\+:)[0-9]+", rf"\g<1>{options.port}", text)
     if options.port or options.health:
         port = options.port or detected_port
         health = options.health or detected_health

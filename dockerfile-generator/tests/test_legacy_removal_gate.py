@@ -17,6 +17,7 @@ claim:
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -27,7 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from docker_file_generator.plugins.languages import PLUGINS, Unsupported, plugin_for  # noqa: E402
-from docker_file_generator.routing import FALLBACK, load_plugins, route  # noqa: E402
+from docker_file_generator.routing import FALLBACK, load_plugins  # noqa: E402
 
 LEGACY = ROOT / "legacy" / "create-dockerfile-legacy.sh"
 WRAPPER = ROOT / "create-dockerfile.sh"
@@ -74,7 +75,10 @@ def test_compose_and_check_still_need_legacy(tmp_path):
     result = run_wrapper(root, "--compose")
     assert result.returncode == 0, result.stdout + result.stderr
     assert (root / "compose.yaml").is_file()
-    assert "python plugin cannot serve this run" in result.stderr
+    assert "Created: compose.yaml" in result.stdout
+    # The wrapper now routes Bash-owned modes straight to the legacy renderer
+    # instead of running the Python plugin first and falling back.
+    assert "python plugin" not in result.stderr
 
 
 def test_check_mode_still_lands_on_legacy(tmp_path):
@@ -91,6 +95,10 @@ def test_check_mode_still_lands_on_legacy(tmp_path):
 def test_dockerfile2_still_lands_on_legacy(tmp_path):
     root = fixture(tmp_path, "requirements.txt", "flask==3.0.3\n", "d2app")
     (root / "main.py").write_text("from flask import Flask\napp = Flask(__name__)\n", encoding="utf-8")
+    if not shutil.which("git"):
+        pytest.skip("git is required to exercise Dockerfile-2 generation")
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    subprocess.run(["git", "remote", "add", "origin", "https://github.com/example/app.git"], cwd=root, check=True)
     result = subprocess.run(
         ["bash", str(WRAPPER), "--fast"],
         cwd=str(root),
@@ -100,7 +108,9 @@ def test_dockerfile2_still_lands_on_legacy(tmp_path):
         timeout=600,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "python plugin cannot serve this run" in result.stderr
+    assert (root / "Dockerfile-2").is_file()
+    # Dockerfile-2 is Bash-only: the wrapper must not try the Python plugin.
+    assert "python plugin" not in result.stderr
 
 
 @pytest.mark.parametrize("name", MIGRATED)

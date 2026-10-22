@@ -3,8 +3,14 @@ __pycache__/
 *.pyc
 *.pyo
 .pytest_cache/
+.ruff_cache/
 .venv/
 venv/
+
+# Packaging output
+build/
+dist/
+*.egg-info/
 
 # OpenWolf local state
 .wolf/
@@ -16,6 +22,13 @@ venv/
 *.pre-refresh
 *.precheck
 *.predry
+
+# Harness lock file (recreated by flock)
+all/dockerfile-tests/.run-all.lock
+dockerfile-generator/.run-all.lock
+
+# Personal audio notes
+*.aac
 
 # Secrets and local state (never commit)
 .env

@@ -7,8 +7,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
@@ -48,6 +46,13 @@ def test_reference_documents_environment_names():
 def test_checked_in_reference_matches_the_generator():
     on_disk = (ROOT / "docs" / "CONFIGURATION.md").read_text(encoding="utf-8")
     assert on_disk == reference_markdown(), "run: python3 -m docker_file_generator reference --output docs/CONFIGURATION.md"
+
+
+def test_checked_in_global_defaults_match_the_registry():
+    from docker_file_generator.registry import render_defaults_yaml
+
+    on_disk = (ROOT / "config" / "defaults.yaml").read_text(encoding="utf-8")
+    assert on_disk == render_defaults_yaml(), "regenerate config/defaults.yaml from render_defaults_yaml()"
 
 
 def test_resolved_example_is_valid_and_complete():

@@ -289,7 +289,7 @@ def build_dockerfile_1(facts: PythonFacts, options: RenderOptions, root: Path) -
 
     if manager == "uv" and (root / "pyproject.toml").is_file():
         post_copy = "RUN uv sync --frozen --no-dev --no-cache"
-        runtime_copy = f"COPY --from=builder /app/.venv /app/.venv\nCOPY --from=builder /app ."
+        runtime_copy = "COPY --from=builder /app/.venv /app/.venv\nCOPY --from=builder /app ."
         runtime_env = 'ENV PYTHONDONTWRITEBYTECODE=1 \\\n    PYTHONUNBUFFERED=1 \\\n    PATH="/app/.venv/bin:$PATH"'
     elif manager == "conda":
         post_copy = ""

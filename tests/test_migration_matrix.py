@@ -21,7 +21,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from docker_file_generator.plugins.languages import PLUGINS, Unsupported, plugin_for  # noqa: E402
-from docker_file_generator.routing import FALLBACK, PLUGINS as REGISTERED, load_plugins, route  # noqa: E402
+from docker_file_generator.routing import FALLBACK, load_plugins, route  # noqa: E402
+from docker_file_generator.routing import PLUGINS as REGISTERED  # noqa: E402
 
 SUPPORTED = (
     "python",

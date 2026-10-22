@@ -12,8 +12,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..detection.common import EXCLUDED_DIRS, detect_data_dirs, detect_health_endpoint, port_from, volume_line
-from .postprocess import EnvScan, Render, RenderOptions, finalize, health_block, image_tag, regex_names, sanitize
+from ..detection.common import EXCLUDED_DIRS, detect_data_dirs, detect_health_endpoint, volume_line
+from .postprocess import EnvScan, Render, RenderOptions, finalize, health_block, regex_names, sanitize
 
 GO_MARKERS = ("go.mod",)
 HTTPS_PATTERN = r"tls|https|azidentity|azure|mongo.*ssl|crypto/tls|x509|certificate|ssl|InsecureSkipVerify"

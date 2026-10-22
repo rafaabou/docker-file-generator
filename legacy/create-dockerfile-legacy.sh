@@ -6,7 +6,7 @@
 # Supports: Python, Go, Node.js, Rust, Java, Ruby, C#, PHP, Kotlin, Swift, Scala, Elixir, Clojure, Haskell
 # Usage: ./create-dockerfile.sh [DIR] [--dry-run] [--no-dockerfile-2] [--all]
 #        [--init] [--compose] [--fast] [--check] [--help]
-# Tests: ~/explain/all/dockerfile-tests/run-all.sh (306 cases)
+# Tests: ./all/dockerfile-tests/run-all.sh (306 cases)
 
 # Note: NO pipefail - the script relies on 'grep ... | head -1' returning
 # empty (not fatal) when nothing matches. pipefail would kill it (bug found in testing).
@@ -5917,7 +5917,8 @@ echo ""
 
 # D3a: --init writes dockerfile.conf from detection, then stops
 if [ "$INIT_MODE" = "1" ]; then
-    cat > dockerfile.conf << EOF
+    if [ "$DRY_RUN" != "1" ]; then
+        cat > dockerfile.conf << EOF
 # dockerfile.conf - overrides for create-dockerfile.sh (edit + re-run to apply)
 # Detected: language=$LANGUAGE${PY_MGR:+ manager=$PY_MGR}${PKG_MGR:+ manager=$PKG_MGR} (info only - only PORT/HEALTH/STOPSIGNAL below are applied)
 PORT=$PORT
@@ -5927,6 +5928,7 @@ HEALTH=$HEALTH_PATH
 #   releases live outside GitHub Assets; \$TAG/\$ARCH_SUBSTR expand at image build time)
 # D2_ASSET_SHA_URL=https://get.example.com/app-v\$TAG-linux-\$ARCH_SUBSTR.tar.gz.sha256sum
 EOF
+    fi
     echo "Wrote dockerfile.conf - edit values and re-run to apply."
     exit 0
 fi

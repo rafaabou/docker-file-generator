@@ -182,16 +182,18 @@ Service projects are here:
 
 There are two ways to generate: the **Bash wrapper** (normal entry point,
 keeps working for every project) and the **Python CLI** (same generator,
-direct Click interface). Both produce the same files because the wrapper
-routes to the Python plugins for the same 15 targets; the Bash renderer
-behind `legacy/` is only used for the paths that are not migrated yet.
+direct Click interface). Both produce the same Dockerfile-1 files. The wrapper
+routes Dockerfile-1-only runs to the Python plugins for all 15 targets;
+Dockerfile-2, `--compose`, `--check` and `--all` go to the Bash renderer
+behind `legacy/`.
 
 ### 2a. Bash wrapper (recommended starting point)
 
-Open a terminal and change to your project:
+Open a terminal and change to the generator checkout (or use the copy of
+`create-dockerfile.sh` that `sync-copies.sh` places in a service project):
 
 ```bash
-cd /path/to/your/project
+cd /path/to/docker-file-generator
 ```
 
 Preview detection without writing files:
@@ -240,7 +242,7 @@ Dockerfile-2
 
 ### 2b. Python CLI (same generator, richer tooling)
 
-From the project root, run the same generation through the Click CLI:
+From the generator checkout, run the same generation through the Click CLI:
 
 ```bash
 cd <path-to-docker-file-generator>
@@ -267,8 +269,10 @@ python3 -m docker_file_generator route /path/to/your/project
 ```
 
 Flags map to the Bash wrapper: `--fast` skips docker/hadolint checks,
-`--no-dockerfile-2` skips the release variant, `--compose` / `--check` /
-`--all` still run through the wrapper's Bash fallback.
+`--no-dockerfile-2` skips the release variant. `--compose`, `--check` and
+`--all` are Bash-only modes: run them through `create-dockerfile.sh`. The
+Python CLI declines those modes with exit code 20 instead of writing a partial
+result.
 
 ### Choosing between them
 
@@ -383,7 +387,7 @@ everything the legacy file could plus images, frameworks and backing services:
 
 ```bash
 cd <path-to-docker-file-generator>
-python3 -m docker_file_generator init /home/antix/my-project
+python3 -m docker_file_generator init /path/to/your/project
 ```
 
 That writes a commented starter file. Edit only what you want to change:
@@ -410,24 +414,24 @@ backing_services:
 Validate before generating anything:
 
 ```bash
-python3 -m docker_file_generator validate /home/antix/my-project
-python3 -m docker_file_generator generate /home/antix/my-project --no-dockerfile-2 --fast
+python3 -m docker_file_generator validate /path/to/your/project
+python3 -m docker_file_generator generate /path/to/your/project --no-dockerfile-2 --fast
 ```
 
 Validation is strict. A typo fails with the file and the line, before a single
 output file is written:
 
 ```text
-/home/antix/my-project/dockerfile.yaml:4: unknown configuration key: defaults.prot
-/home/antix/my-project/dockerfile.yaml:5: project config for defaults.port: must be an integer
-/home/antix/my-project/dockerfile.yaml:6: project config for defaults.port must be <= 65535
+/path/to/your/project/dockerfile.yaml:4: unknown configuration key: defaults.prot
+/path/to/your/project/dockerfile.yaml:5: project config for defaults.port: must be an integer
+/path/to/your/project/dockerfile.yaml:6: project config for defaults.port must be <= 65535
 ```
 
 Inspect what a value resolved to, and why:
 
 ```bash
-python3 -m docker_file_generator explain defaults.port /home/antix/my-project
-python3 -m docker_file_generator config show /home/antix/my-project
+python3 -m docker_file_generator explain defaults.port /path/to/your/project
+python3 -m docker_file_generator config show /path/to/your/project
 ```
 
 ```json
@@ -435,7 +439,7 @@ python3 -m docker_file_generator config show /home/antix/my-project
   "key": "defaults.port",
   "value": "9100",
   "source": "project config",
-  "source_path": "/home/antix/my-project/dockerfile.yaml",
+  "source_path": "/path/to/your/project/dockerfile.yaml",
   "source_line": 4,
   "condition": "project config value from dockerfile.yaml",
   "explanation": "Fallback application port when detection finds no stronger signal.",
@@ -462,14 +466,13 @@ environment variables, CLI flags.
 ### Which renderer runs
 
 ```bash
-python3 -m docker_file_generator route /home/antix/my-project
+python3 -m docker_file_generator route /path/to/your/project
 ```
 
-`python` means a plugin handles it; `legacy` means the Bash renderer does.
-Fifteen language targets are migrated. Dockerfile-2 release downloads,
-`--compose`, `--check` and `--all` still run on the Bash renderer, and the
-wrapper falls back automatically for them, so behaviour never depends on which
-path was taken.
+`python` means a plugin handles the Dockerfile-1 path; `legacy` means the Bash
+renderer does. Fifteen language targets are migrated for Dockerfile-1.
+Dockerfile-2 release downloads, `--compose`, `--check` and `--all` go straight
+to the Bash renderer, so behaviour never depends on which path was taken.
 
 ## 5. Monorepos
 
@@ -768,29 +771,40 @@ If a test fails, keep its workspace and read the printed path. The harness keeps
 
 ## 14. Migration compatibility contract
 
-The Bash renderer in `legacy/` is the compatibility baseline. All 15 targets are
-migrated, and each plugin is verified against it byte for byte - generated files
-and console output - across a 269-project corpus:
+The Bash renderer in `legacy/` is the compatibility baseline. All 15 targets
+are migrated for Dockerfile-1, and each plugin is verified against it byte for
+byte - generated files and console output - by
+`tests/test_cli_language_parity.py`:
+
+```bash
+python3 -m pytest tests/test_cli_language_parity.py -q
+```
+
+When no YAML file and no `dockerfile.conf` exist, Dockerfile-1 generation is
+byte-identical to the Bash baseline. Bash-owned modes (Dockerfile-2,
+`--compose`, `--check`, `--all`) go straight to the Bash renderer without
+changing project configuration.
+
+The historical whole-corpus tool is still available:
 
 ```bash
 python3 ./tests/parity_corpus.py --corpus /tmp/fixtures/all --console
 ```
 
-When no YAML file and no `dockerfile.conf` exist, generation is byte-identical to
-the Bash baseline. A migrated language can be rolled back to the Bash renderer
-without changing its project configuration: the wrapper falls back automatically
-for Dockerfile-2, `--compose`, `--check`, `--all` and any plugin error.
+It expects a directory of fixture projects. `golden-corpus.sh` writes a
+checksum manifest of the regression outputs, not the fixture sources, so
+`/tmp/fixtures/all` has to be populated separately.
 
 Regenerate and verify the baseline corpus with:
 
 ```bash
-bash ~/explain/all/dockerfile-tests/golden-corpus.sh
+bash ./all/dockerfile-tests/golden-corpus.sh
 ```
 
 The generated evidence file is:
 
 ```text
-~/explain/all/dockerfile-tests/golden/manifest.tsv
+./all/dockerfile-tests/golden/manifest.tsv
 ```
 
 Never edit the manifest manually; it is generated from the current output.
