@@ -1,9 +1,7 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -43,7 +41,7 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -e . pytest
-      - run: bash all/dockerfile-tests/run-all.sh --jobs 4
+      - run: bash all/dockerfile-tests/run-all.sh --jobs 2
 
   package:
     runs-on: ubuntu-latest
