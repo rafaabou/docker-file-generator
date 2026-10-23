@@ -88,7 +88,6 @@ MIRROR_DIRS=(
 # there would be misleading).
 HARNESS_MIRROR="$ROOT/dockerfile-generator"
 HARNESS_FILES=(
-    "USER-GUIDE.pdf"
     "all/dockerfile-tests/run-all.sh"
     "all/dockerfile-tests/certify-all.sh"
     "all/dockerfile-tests/golden-corpus.sh"
