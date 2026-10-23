@@ -172,7 +172,6 @@ Use these files for testing the generator:
 ./all/dockerfile-tests/certify-all.sh
 ./all/dockerfile-tests/golden-corpus.sh
 ./all/dockerfile-tests/sync-copies.sh
-./all/dockerfile-tests/run-all-keep.sh
 ./tests/
 ```
 
@@ -673,7 +672,7 @@ python3 tests/parity_corpus.py --corpus /tmp/fixtures/all --language node --repo
 Capture a fixture corpus to compare against:
 
 ```bash
-KEEP_FIXTURES=/tmp/fixtures bash all/dockerfile-tests/run-all-keep.sh
+KEEP_FIXTURES=/tmp/fixtures bash all/dockerfile-tests/run-all.sh
 ```
 
 Run the fast 306-case suite:

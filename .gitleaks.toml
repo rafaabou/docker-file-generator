@@ -1,0 +1,13 @@
+title = "docker-file-generator"
+
+[extend]
+useDefault = true
+
+# Generated mirrors duplicate the root tree, and src/ is an ignored local
+# checkout of service repositories. Neither is source-of-truth content.
+[[allowlists]]
+description = "generated mirrors and local vendored checkouts"
+paths = [
+  '''src/''',
+  '''dockerfile-generator/''',
+]

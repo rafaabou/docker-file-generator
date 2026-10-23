@@ -241,7 +241,19 @@ Do not hand-edit that manifest; it is generated evidence, not configuration.
     E2E=1  bash ./all/dockerfile-tests/run-all.sh         # + really build+run 5 images
 
 On failure the temp workspace path is printed and kept for debugging;
-on success it is cleaned automatically and `ALL TESTS OK` is printed.
+on success it is cleaned automatically and `ALL TESTS OK` is printed. Set
+`KEEP_FIXTURES=/tmp/fixtures` to copy the successful workspace before cleanup.
+
+CI runs lint, unit tests, coverage, mirror parity, secret scanning, and package
+smoke tests on every push and pull request. The full 306-case suite runs on a
+weekly schedule and on manual dispatch.
+
+For local development:
+
+    python -m pip install -e ".[dev]"    # or: uv sync --extra dev
+    pre-commit install
+
+`uv.lock` pins the development resolution.
 
 ## 15-target certification
 
@@ -272,3 +284,7 @@ History: see CHANGES.md. The root tree is the source of truth.
   `src/chartmuseum/`, `src/virtual-worker/`, `src/virtual-customer/`,
   `src/store-front/`, and `src/store-admin/` (originals kept as
   `*.pre-refresh`).
+
+## License
+
+MIT. See [LICENSE](LICENSE).

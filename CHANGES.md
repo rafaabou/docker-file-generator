@@ -4,6 +4,7 @@ One line per wave. New cases go in `all/dockerfile-tests/run-all.sh`; when addin
 cases update all THREE count spots: this footer, the `create-dockerfile.sh`
 header, and the `run-all.sh` header.
 
+- Repo hardening (2026-10-23): enabled CI on push/PR with coverage, mirror parity, shellcheck, and gitleaks gates while keeping the slow Bash suite on schedule/manual; removed 56 committed LaTeX scratch files; replaced `run-all-keep.sh` with `KEEP_FIXTURES=...`; added MIT `LICENSE`, packaging metadata and dev extras, release workflow, Dependabot, pre-commit, and `.gitattributes`.
 - Agent Skill package (2026-10-23): added the portable `skills/dockerfile-generator/` package (`SKILL.md`, installer, references, fallback adapters, pinned vendor snapshot, smoke suite) for Claude Code, Codex, Cursor, Copilot, Antigravity, Devin, OpenCode, Cline, Kiro, and generic agents; documented installation and direct use in `README.md` and `USER-GUIDE.md`, clarified that `dockerfile-generator/` is the harness mirror rather than a second source of truth, and rebuilt `USER-GUIDE.pdf`. Skill smoke suite: 113/113.
 - Base: 15-target generator (14 langs + SPA detector), Dockerfile-1 + Dockerfile-2 + dockerignores
 - Waves 1,A-C: safe shell, lock-file conditionals, npm fallback, wrappers, CLI flags, harness born (22)

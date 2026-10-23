@@ -68,6 +68,7 @@ MIRRORS=(
 # wrapper, the Python package, the global config and the docs travel together.
 MIRROR_FILES=(
     "pyproject.toml"
+    "LICENSE"
     "README.md"
     "USER-GUIDE.md"
     "CHANGES.md"
@@ -89,13 +90,20 @@ HARNESS_MIRROR="$ROOT/dockerfile-generator"
 HARNESS_FILES=(
     "USER-GUIDE.pdf"
     "all/dockerfile-tests/run-all.sh"
-    "all/dockerfile-tests/run-all-keep.sh"
     "all/dockerfile-tests/certify-all.sh"
     "all/dockerfile-tests/golden-corpus.sh"
     "all/dockerfile-tests/sync-copies.sh"
     "all/dockerfile-tests/golden/manifest.tsv"
     "all/dockerfile-tests/configs/non-default.yaml"
 )
+
+# CI checks out only the public tree, so service mirrors under src/ are absent.
+# SYNC_HARNESS_ONLY=1 restricts parity checks to the committed harness mirror.
+if [ "${SYNC_HARNESS_ONLY:-0}" = "1" ]; then
+    GENERATOR_COPIES=("$ROOT/dockerfile-generator/create-dockerfile.sh")
+    LEGACY_COPIES=("$ROOT/dockerfile-generator/legacy/create-dockerfile-legacy.sh")
+    MIRRORS=("$HARNESS_MIRROR")
+fi
 
 # Directories that must never be copied (build output and caches).
 copy_tree() {

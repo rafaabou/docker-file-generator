@@ -182,7 +182,12 @@ fi
 # auto-clean only on a full pass. bug-038 class: silent evidence loss.
 if [ "$FAIL" = "0" ]; then
     echo "ALL TESTS OK"
-    rm -rf "$WORK"
+    if [ -n "${KEEP_FIXTURES:-}" ]; then
+        echo "FIXTURES KEPT: $WORK"
+        cp -a "$WORK" "${KEEP_FIXTURES:?}"
+    else
+        rm -rf "$WORK"
+    fi
 else
     echo "FAILURES PRESENT - workspace kept at: $WORK"
 fi

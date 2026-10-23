@@ -15,8 +15,21 @@ dist/
 # OpenWolf local state
 .wolf/
 
-# PDF build scratch
+# PDF / LaTeX build scratch (PDFs are kept as deliverables)
 .pdf-build/
+*.aux
+*.fls
+*.fdb_latexmk
+*.log
+*.out
+*.toc
+*.synctex.gz
+
+# Python test / coverage output
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
 
 # Generated artifacts / backups
 *.pre-refresh
