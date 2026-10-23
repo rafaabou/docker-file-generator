@@ -153,6 +153,18 @@ The Bash renderer the wrapper falls back to:
 ./legacy/create-dockerfile-legacy.sh
 ```
 
+The portable Agent Skill (self-contained; includes a pinned runtime snapshot):
+
+```text
+./skills/dockerfile-generator/
+```
+
+The harness mirror (maintained from the root tree; do not edit by hand):
+
+```text
+./dockerfile-generator/
+```
+
 Use these files for testing the generator:
 
 ```text
@@ -274,7 +286,7 @@ Flags map to the Bash wrapper: `--fast` skips docker/hadolint checks,
 Python CLI declines those modes with exit code 20 instead of writing a partial
 result.
 
-### Choosing between them
+### Choosing between the wrapper and the CLI
 
 | Use the wrapper when | Use the Python CLI when |
 | --- | --- |
@@ -284,6 +296,55 @@ result.
 
 Both accept `PORT=`, `HEALTH=`, `STOPSIGNAL=` and `COMPOSE_BIND=` from the
 environment, and both read `dockerfile.yaml` / `dockerfile.conf` the same way.
+
+### 2c. Agent Skill (Claude Code, Codex, Cursor, Copilot, ...)
+
+The checkout also includes a portable Agent Skill at
+`skills/dockerfile-generator/`. It works with Claude Code, OpenAI Codex, Cursor,
+GitHub Copilot, Google Antigravity, Devin Desktop, OpenCode, Cline, Kiro, and a
+generic `AGENTS.md` fallback. The package is self-contained: it includes
+`SKILL.md`, an installer, references, a smoke suite, and a pinned `vendor/`
+snapshot of the generator.
+
+Install the Python runtime once:
+
+```bash
+python3 -m pip install -r skills/dockerfile-generator/requirements.txt
+```
+
+List the supported destinations:
+
+```bash
+bash skills/dockerfile-generator/scripts/install.sh --list
+```
+
+Install for one agent in the current repository:
+
+```bash
+bash skills/dockerfile-generator/scripts/install.sh --platform opencode --scope project
+```
+
+Replace `opencode` with `claude`, `codex`, `cursor`, `copilot`, `antigravity`,
+`devin`, `cline`, `kiro`, or `generic`. Use `--platform all --scope project` for
+every unique project layout, or `--scope global` for a user-level install
+(GitHub Copilot is project-only). Add `--dry-run` to preview, `--force` to
+replace an existing install, or `--link` to symlink while developing.
+
+Run the skill directly without installing it:
+
+```bash
+bash skills/dockerfile-generator/scripts/generate.sh \
+  --project /path/to/your/project --no-dockerfile-2 --fast
+```
+
+The skill is also published separately at
+<https://github.com/rafaabou/dockerfile-generator-skill>. See
+`skills/dockerfile-generator/README.md` for the full agent matrix, manual
+install, and fallback adapters.
+
+The similarly named `dockerfile-generator/` directory is different: it is the
+harness mirror maintained by `all/dockerfile-tests/sync-copies.sh`, not the
+Agent Skill. Edit the root files, then sync to keep the mirror current.
 
 ## 3. Generate Compose
 
@@ -594,6 +655,12 @@ migration matrix, generated docs):
 ```bash
 cd <path-to-docker-file-generator>
 python3 -m pytest tests -q
+```
+
+Agent Skill package smoke suite:
+
+```bash
+bash skills/dockerfile-generator/tests/smoke.sh
 ```
 
 Whole-corpus parity against the Bash renderer, files and console output:
