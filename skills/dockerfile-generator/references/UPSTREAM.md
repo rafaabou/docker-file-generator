@@ -41,7 +41,7 @@ every run.
   `vendor/legacy/create-dockerfile-legacy.sh`.
 - If Python is missing, the plugin cannot claim the project, or a plugin fails,
   the wrapper falls back to the Bash renderer. Generation should still succeed.
-- `vendor/config/defaults.yaml` is a generated mirror of the Python registry
+- `vendor/config/defaults.yaml` is a generated copy of the Python registry
   defaults. The Python package also has the defaults built in; the file is kept
   for parity and documentational value.
 

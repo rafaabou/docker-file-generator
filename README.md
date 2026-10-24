@@ -36,6 +36,22 @@ Docker File Generator supports 15 languages and targets:
 14. Haskell
 15. SPA frameworks: Vue, Vite, and React-style frontend apps
 
+## Repository layout
+
+```text
+create-dockerfile.sh           compatibility entrypoint
+docker_file_generator/         Python runtime, plugins, renderers, configuration
+legacy/                        Bash renderer for Dockerfile-2, compose, check, --all
+config/defaults.yaml           generated defaults copied from the registry
+all/dockerfile-tests/          306-case Bash suite, certification, golden corpus
+tests/                         Python unit, parity, and documentation tests
+skills/dockerfile-generator/   portable Agent Skill (v1.2.0, 352 smoke tests)
+docs/                          configuration reference and PDF build
+```
+
+The root tree is the only source of truth. The skill's `vendor/` directory is
+generated from this runtime; see [Agent Skill](#agent-skill).
+
 ## Usage
 
 The entrypoint is unchanged:
@@ -75,10 +91,10 @@ It follows the open Agent Skills format and works with Claude Code, OpenAI
 Codex, Cursor, GitHub Copilot, Google Antigravity, Devin Desktop, OpenCode,
 Cline, Kiro, and a generic `AGENTS.md` fallback.
 
-The skill is self-contained: `SKILL.md`, installer, references, smoke suite, and
-a generated `vendor/` snapshot of this generator. It is maintained in this
-repository only; edit the root runtime and regenerate the snapshot with
-`all/dockerfile-tests/sync-skill-vendor.sh`.
+The skill is self-contained: `SKILL.md`, installer, references, a 352-case
+smoke suite, and a generated `vendor/` snapshot of this generator. It is
+maintained in this repository only; edit the root runtime and regenerate the
+snapshot with `all/dockerfile-tests/sync-skill-vendor.sh`.
 
 Install it into a project:
 
@@ -116,7 +132,7 @@ Configuration is layered YAML, highest precedence last:
 5. environment variables (`PORT`, `HEALTH`, `STOPSIGNAL`, `COMPOSE_BIND`, ...)
 6. CLI flags
 
-The checked-in `config/defaults.yaml` is a generated mirror of the registry
+The checked-in `config/defaults.yaml` is generated from the registry
 defaults. Installed wheels do not need it: the registry values are built in
 and identical, and the Python CLI works without the file.
 
@@ -236,7 +252,7 @@ Do not hand-edit that manifest; it is generated evidence, not configuration.
 
     bash ./all/dockerfile-tests/run-all.sh                # 306 cases
     python3 -m pytest tests -q                            # Python unit + parity tests
-    bash skills/dockerfile-generator/scripts/verify.sh    # Agent Skill syntax + smoke suite
+    bash skills/dockerfile-generator/scripts/verify.sh    # Agent Skill syntax + 352-case smoke suite
     bash all/dockerfile-tests/sync-skill-vendor.sh --check # skill vendor parity
     FULL=1 bash ./all/dockerfile-tests/run-all.sh         # + docker/hadolint checks
     E2E=1  bash ./all/dockerfile-tests/run-all.sh         # + really build+run 5 images
@@ -245,9 +261,9 @@ On failure the temp workspace path is printed and kept for debugging;
 on success it is cleaned automatically and `ALL TESTS OK` is printed. Set
 `KEEP_FIXTURES=/tmp/fixtures` to copy the successful workspace before cleanup.
 
-CI runs lint, unit tests, coverage, skill vendor parity, secret scanning, and
-package smoke tests on every push and pull request. The full 306-case suite runs
-on a weekly schedule and on manual dispatch.
+CI runs lint, unit tests, coverage, skill verification, skill vendor parity,
+secret scanning, and package smoke tests on every push and pull request. The
+full 306-case suite runs on a weekly schedule and on manual dispatch.
 
 For local development:
 
@@ -277,10 +293,9 @@ History: see CHANGES.md. The root tree is the only source of truth.
   directory is a generated snapshot of the root runtime; do not edit it by
   hand. Update the root files, then run
   `bash all/dockerfile-tests/sync-skill-vendor.sh --sync`.
-- The former standalone `dockerfile-generator-skill` repository and the
-  committed `dockerfile-generator/` harness mirror were removed during the
-  consolidation. Generated service mirrors under `src/` are no longer part of
-  this checkout.
+- The former standalone `dockerfile-generator-skill` repository is archived.
+  The committed `dockerfile-generator/` harness mirror and the generated
+  service mirrors under `src/` are no longer part of this checkout.
 
 ## License
 

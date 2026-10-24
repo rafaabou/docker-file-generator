@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sync-skill-vendor.sh - regenerate the Agent Skill's pinned runtime snapshot.
+# sync-skill-vendor.sh - regenerate the Agent Skill's generated runtime snapshot.
 #
 # The repository root is the source of truth. The skill vendor/ directory is a
 # generated, self-contained copy used when the skill is installed on its own.
