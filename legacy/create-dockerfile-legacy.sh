@@ -529,7 +529,11 @@ if [ "$GEN_ALL" = "1" ]; then
                 _self="${DFG_WRAPPER:-${BASH_SOURCE[0]}}"
             case "$_self" in */*) ;; *) _self="./$_self";; esac
             _mono_drift=0
-            for _a in $MONO_APPS; do
+            # nullglob is enabled above; the "(language)" annotations make the
+            # unquoted list look like glob patterns to bash 5.2, which then
+            # drops every entry. Split with read -a instead of word expansion.
+            read -r -a _mono_apps <<< "$MONO_APPS"
+            for _a in "${_mono_apps[@]}"; do
                 _dir=$(echo "$_a" | sed 's|/.*||')
                 echo "--- app: $_dir ---"
                 # Flags are inherited: without them --check --all would regenerate
@@ -571,7 +575,8 @@ if [ "$GEN_ALL" = "1" ]; then
             exit 0
         fi
         echo "Run the script inside ONE app, for example:"
-        for _a in $MONO_APPS; do
+        read -r -a _mono_apps <<< "$MONO_APPS"
+        for _a in "${_mono_apps[@]}"; do
             _dir=$(echo "$_a" | sed 's|/.*||')
             echo "  ./create-dockerfile.sh ./$_dir"
             break
