@@ -137,7 +137,7 @@
 \vspace*{2cm}
 {\Huge\bfseries\textcolor{goblue}{Elixir Docker Guide}\\[0.5cm]}
 {\LARGE\textcolor{codegray}{Production-Grade Dockerfiles for ANY Elixir App}\\[0.3cm]}
-{\Large\textcolor{codegray}{From First Principles to Production}\\[2cm]
+{\Large\textcolor{codegray}{From First Principles to Production}\\[2cm]}
 \rule{\textwidth}{1pt}\\[0.5cm]
 {\large Created by OpenCode}\\[0.2cm]
 {\large \today}\\[0.5cm]
@@ -178,7 +178,7 @@ grep -rn "releases:\|@impl.*Release\|release" mix.exs config/ 2>/dev/null | head
 \end{itemize}
   (self-contained: ERTS + code, start with \texttt{bin/server start}).\\
 \begin{itemize}[leftmargin=2cm]
-    \item No release config -> plain \texttt{mix run --no-halt} (dev-style, not for boxes ---
+    \item No release config -> plain \texttt{mix run -{}-no-halt} (dev-style, not for boxes ---
 \end{itemize}
   add a release first, then continue here).\\
 \subsection{Step 4 --- MIX\_ENV (baked at BUILD, not runtime!)}
@@ -404,7 +404,7 @@ config/dev.secret.exs
 \subsection{align tags, Step 2); MIX\_ENV forgotten (dev release shipped -> template}
 \subsection{ENV is load-bearing, Step 4); old assets need node (assets/package.json}
 \subsection{exists -> builder needs node+npm, Step 8); hex/rebar prompts hang build}
-\subsection{(--force flags in template, never interactive).}
+\subsection{(-{}-force flags in template, never interactive).}
 \subsection{RUNTIME: fetch\_env! boot crash (NAMED variable missing -> add -e, Step 7 ---}
 \subsection{loudest, easiest error in Elixir); migrations never ran (no migrate in}
 \subsection{start path -> empty tables, Step 9 pattern); 4000 vs 80/443 confusion}

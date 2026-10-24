@@ -137,7 +137,7 @@
 \vspace*{2cm}
 {\Huge\bfseries\textcolor{goblue}{PHP Docker Guide}\\[0.5cm]}
 {\LARGE\textcolor{codegray}{Production-Grade Dockerfiles for ANY PHP App}\\[0.3cm]}
-{\Large\textcolor{codegray}{From First Principles to Production}\\[2cm]
+{\Large\textcolor{codegray}{From First Principles to Production}\\[2cm]}
 \rule{\textwidth}{1pt}\\[0.5cm]
 {\large Created by OpenCode}\\[0.2cm]
 {\large \today}\\[0.5cm]
@@ -179,9 +179,9 @@ ls composer.lock
 \begin{itemize}[leftmargin=2cm]
     \item Present -> \texttt{COPY composer.json composer.lock ./} +
 \end{itemize}
-  \texttt{composer install --no-dev --optimize-autoloader}.\\
+  \texttt{composer install -{}-no-dev -{}-optimize-autoloader}.\\
 \begin{itemize}[leftmargin=2cm]
-    \item \texttt{--no-dev} = phpunit stays home (toolbox rule).
+    \item \texttt{-{}-no-dev} = phpunit stays home (toolbox rule).
 \end{itemize}
 \subsection{Step 4 --- Server Shape (fpm vs apache vs octane)}
 \begin{lstlisting}[style=shell]
@@ -228,14 +228,14 @@ ls -d storage bootstrap/cache 2>/dev/null
 \begin{itemize}[leftmargin=2cm]
     \item Composer NEVER ships in the travel box. Multi-stage:
 \end{itemize}
-  \texttt{COPY --from=composer:2 /usr/bin/composer /usr/bin/composer}\\
+  \texttt{COPY -{}-from=composer:2 /usr/bin/composer /usr/bin/composer}\\
   in builder, or install-then-forget. Runtime has zero composer.\\
 \subsection{Step 10 --- Tests}
 \begin{lstlisting}[style=shell]
 ./vendor/bin/phpunit 2>&1 | tail -3
 \end{lstlisting}
 \begin{itemize}[leftmargin=2cm]
-    \item Green outside = version proven. phpunit is dev -> \texttt{--no-dev} drops it.
+    \item Green outside = version proven. phpunit is dev -> \texttt{-{}-no-dev} drops it.
 \end{itemize}
 \newpage
 
@@ -382,7 +382,7 @@ node_modules/
 \subsection{BUILD: missing ext- (fatal "Call to undefined function pdo..." at RUNTIME,}
 \subsection{not build --- cross-check EVERY ext- in composer.json vs install lines);}
 \subsection{composer platform mismatch (lock made on php8.4, builder php8.3 ->}
-\subsection{align builder tag with Step 2); scripts running at install (use --no-scripts,}
+\subsection{align builder tag with Step 2); scripts running at install (use -{}-no-scripts,}
 \subsection{warmup happens explicitly later).}
 \subsection{RUNTIME: APP\_KEY missing (Laravel "No application encryption key" ->}
 \subsection{-e APP\_KEY, never baked); EACCES storage/ (chown + writable mount);}

@@ -139,7 +139,7 @@
 {\LARGE\textcolor{codegray}{Production-Grade Dockerfiles for ANY Python App}\\[0.3cm]}
 {\Large\textcolor{codegray}{FastAPI / Flask / Django}\\[2cm]}
 {\large\textcolor{dockerblue}{From First Principles to Production}\\[0.2cm]}
-{\large\textcolor{dockerblue}{DevSecOps Security Hardening}\\[3cm]
+{\large\textcolor{dockerblue}{DevSecOps Security Hardening}\\[3cm]}
 \rule{\textwidth}{1pt}\\[0.5cm]
 {\large Created by OpenCode}\\[0.2cm]
 {\large \today}\\[0.5cm]
@@ -209,7 +209,7 @@ curl -s localhost:YOUR_PORT/health
     \item Port number NEVER lives in \texttt{main.py} for FastAPI/Flask (this is normal!)
     \item Lives in Dockerfile, test files, README, docker-compose.yml
     \item If NOTHING found = YOU choose: FastAPI \texttt{8000}, Flask \texttt{5000}, Django \texttt{8000}
-    \item Must use SAME number in: \texttt{EXPOSE} + \texttt{--port} + \texttt{-p} at runtime
+    \item Must use SAME number in: \texttt{EXPOSE} + \texttt{-{}-port} + \texttt{-p} at runtime
 \end{itemize}
 
 \subsection{Production Rules (no reconnaissance needed)}
@@ -221,7 +221,7 @@ curl -s localhost:YOUR_PORT/health
     \item \texttt{EXPOSE} = documentation only, does NOT publish port (port publishing = \texttt{-p} at runtime)
     \item \texttt{.dockerignore} = minimal image (secrets \texttt{.env} NEVER in image, pass \texttt{-e} at runtime)
     \item \texttt{tests/} = KEEP in git (test suite memory), OUT of container (test suite runs outside + CI)
-    \item \texttt{--no-cache-dir} = no pip cache in image, minimal size
+    \item \texttt{-{}-no-cache-dir} = no pip cache in image, minimal size
     \item \texttt{"[..."}] exec form = direct process, clean signal handling (never string form in production)
 \end{itemize}
 \end{warnbox}
@@ -263,13 +263,13 @@ CMD ["ddtrace-run", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "5001"
     \item \texttt{WORKDIR /app} = application root inside container
     \item \texttt{ARG APP\_VERSION=0.1.0} = build-time variable
     \item \texttt{COPY requirements.txt .} = Layer 1: dependencies only (Docker cache)
-    \item \texttt{RUN pip install --no-cache-dir} = install + no cache bloat
+    \item \texttt{RUN pip install -{}-no-cache-dir} = install + no cache bloat
     \item \texttt{COPY . .} = Layer 2: source code (cached after deps)
-    \item \texttt{EXPOSE 5001} = port documentation (must match \texttt{--port})
+    \item \texttt{EXPOSE 5001} = port documentation (must match \texttt{-{}-port})
     \item \texttt{ENV APP\_VERSION=\$APP\_VERSION} = runtime variable (version in \texttt{/health})
     \item \texttt{RUN addgroup/adduser + USER app} = non-root security
     \item \texttt{HEALTHCHECK} = container self-diagnosis (K8s liveness probe)
-    \item \texttt{ENTRYPOINT ["/sbin/tini", "--"]} = polite stops (reaps + forwards signals)
+    \item \texttt{ENTRYPOINT ["/sbin/tini", "-{}-"]} = polite stops (reaps + forwards signals)
     \item \texttt{CMD} = application server + APM tracer, exec form
 \end{itemize}
 
@@ -329,11 +329,11 @@ CMD ["gunicorn", "--bind", "0.0.0.0:5000", \
 \hline
 Web Server & \texttt{uvicorn} & \texttt{gunicorn} \\
 \hline
-CMD style & \texttt{--host} + \texttt{--port} & \texttt{--bind 0.0.0.0:5000} \\
+CMD style & \texttt{-{}-host} + \texttt{-{}-port} & \texttt{-{}-bind 0.0.0.0:5000} \\
 \hline
-Workers & Single OK (async) & Needs \texttt{--workers 4} (sync) \\
+Workers & Single OK (async) & Needs \texttt{-{}-workers 4} (sync) \\
 \hline
-Preload & N/A & \texttt{--preload} (share memory) \\
+Preload & N/A & \texttt{-{}-preload} (share memory) \\
 \hline
 Collectstatic & No & No \\
 \hline
@@ -351,7 +351,7 @@ Collectstatic & No & No \\
 \hline
 \texttt{YOUR\_FILE:app} & Step 3 (e.g. app:app) \\
 \hline
-\texttt{--workers} & CPU $\times$ 2 + 1 (4 for 2 CPU) \\
+\texttt{-{}-workers} & CPU $\times$ 2 + 1 (4 for 2 CPU) \\
 \hline
 \end{tabular}
 \end{center}
@@ -427,7 +427,7 @@ Migrate & No & No & Optional \\
 \hline
 \texttt{project.wsgi} & Step 3 grep ``wsgi'' \\
 \hline
-\texttt{--workers} & CPU $\times$ 2 + 1 (4 for 2 CPU) \\
+\texttt{-{}-workers} & CPU $\times$ 2 + 1 (4 for 2 CPU) \\
 \hline
 \end{tabular}
 \end{center}
@@ -617,7 +617,7 @@ docker inspect my-app:1 | grep -i "readonly"
 \end{lstlisting}
 
 \begin{successbox}[EXPECT]
-true (if \texttt{--read-only} was used at runtime)
+true (if \texttt{-{}-read-only} was used at runtime)
 \end{successbox}
 
 \subsection{Step 9 --- VULNERABILITY SCAN}
@@ -658,7 +658,7 @@ docker stop my-app && docker rm my-app
 \end{lstlisting}
 
 \begin{successbox}[TIP]
-Use \texttt{--rm} flag for automatic cleanup: \texttt{docker run --rm ...}
+Use \texttt{-{}-rm} flag for automatic cleanup: \texttt{docker run -{}-rm ...}
 \end{successbox}
 
 \newpage
@@ -693,7 +693,7 @@ Use \texttt{--rm} flag for automatic cleanup: \texttt{docker run --rm ...}
 \subsection{RUNTIME ERRORS (docker run / curl)}
 
 \begin{errorbox}["connection refused" on curl]
-\textbf{FIX 1:} Wrong port, check \texttt{-p} matches \texttt{EXPOSE} + \texttt{CMD --port}\\
+\textbf{FIX 1:} Wrong port, check \texttt{-p} matches \texttt{EXPOSE} + \texttt{CMD -{}-port}\\
 \textbf{FIX 2:} Container crashed: \texttt{docker logs my-app}\\
 \textbf{FIX 3:} \texttt{127.0.0.1} binding, use \texttt{0.0.0.0} in CMD
 \end{errorbox}
@@ -750,7 +750,7 @@ USER app
 \end{lstlisting}
 \begin{itemize}[leftmargin=1cm]
     \item Before CMD, after source code copy
-    \item Files copied before USER are owned by root (use \texttt{COPY --chown app:app} if needed)
+    \item Files copied before USER are owned by root (use \texttt{COPY -{}-chown app:app} if needed)
     \item Verify: \texttt{docker exec my-app id} $\rightarrow$ must show \texttt{uid=1000(app)}
 \end{itemize}
 \end{securitybox}
@@ -765,10 +765,10 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
 \end{lstlisting}
 
 \begin{itemize}[leftmargin=2cm]
-    \item \texttt{--interval=30s} = check every 30 seconds
-    \item \texttt{--timeout=5s} = fail if no response in 5 seconds
-    \item \texttt{--start-period=10s} = grace period for startup
-    \item \texttt{--retries=3} = mark unhealthy after 3 consecutive failures
+    \item \texttt{-{}-interval=30s} = check every 30 seconds
+    \item \texttt{-{}-timeout=5s} = fail if no response in 5 seconds
+    \item \texttt{-{}-start-period=10s} = grace period for startup
+    \item \texttt{-{}-retries=3} = mark unhealthy after 3 consecutive failures
     \item Requires \texttt{/health} endpoint in application
 \end{itemize}
 
@@ -779,8 +779,8 @@ docker run --read-only --tmpfs /tmp:rw,noexec,nosuid --tmpfs /var/run my-app:1
 \end{lstlisting}
 
 \begin{itemize}[leftmargin=2cm]
-    \item \texttt{--read-only} = container filesystem is immutable
-    \item \texttt{--tmpfs /tmp} = writable tmpfs for temporary files (no persistence)
+    \item \texttt{-{}-read-only} = container filesystem is immutable
+    \item \texttt{-{}-tmpfs /tmp} = writable tmpfs for temporary files (no persistence)
     \item Application must write logs to stdout/stderr, not files
 \end{itemize}
 
@@ -792,9 +792,9 @@ docker run --cap-drop ALL --cap-add NET_BIND_SERVICE \
 \end{lstlisting}
 
 \begin{itemize}[leftmargin=2cm]
-    \item \texttt{--cap-drop ALL} = remove all capabilities, add back only needed
-    \item \texttt{--cap-add NET\_BIND\_SERVICE} = only if binding to ports $<$ 1024
-    \item \texttt{--security-opt no-new-privileges} = prevent privilege escalation
+    \item \texttt{-{}-cap-drop ALL} = remove all capabilities, add back only needed
+    \item \texttt{-{}-cap-add NET\_BIND\_SERVICE} = only if binding to ports $<$ 1024
+    \item \texttt{-{}-security-opt no-new-privileges} = prevent privilege escalation
 \end{itemize}
 
 \subsection{8.5 Image Vulnerability Scanning}

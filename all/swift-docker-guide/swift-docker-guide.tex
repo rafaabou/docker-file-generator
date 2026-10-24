@@ -137,7 +137,7 @@
 \vspace*{2cm}
 {\Huge\bfseries\textcolor{goblue}{Swift Docker Guide}\\[0.5cm]}
 {\LARGE\textcolor{codegray}{Production-Grade Dockerfiles for ANY Swift App}\\[0.3cm]}
-{\Large\textcolor{codegray}{From First Principles to Production}\\[2cm]
+{\Large\textcolor{codegray}{From First Principles to Production}\\[2cm]}
 \rule{\textwidth}{1pt}\\[0.5cm]
 {\large Created by OpenCode}\\[0.2cm]
 {\large \today}\\[0.5cm]
@@ -317,7 +317,7 @@ docker-compose*.yml
 \section{VERIFY CHECKLIST --- Swift (12 Steps, Production-Grade)}
 \subsection{Step 1 --- BUILD \texttt{docker build -t my-swift-app:1 .}}
 EXPECT green. ERROR tools mismatch $\rightarrow$ Step 2 tags. ERROR C-target $\rightarrow$ Step 7 libs.\\
-\subsection{Step 2 --- RUN \texttt{docker run -d -p 8080:8080 --name my-swift-app my-swift-app:1}}
+\subsection{Step 2 --- RUN \texttt{docker run -d -p 8080:8080 -{}-name my-swift-app my-swift-app:1}}
 EXPECT stays up.\\
 \subsection{Step 3 --- HEALTH \texttt{curl -s localhost:8080/health}}
 EXPECT ok-shape (or mapped path). 404 $\rightarrow$ map it or delete block (Step 5).\\

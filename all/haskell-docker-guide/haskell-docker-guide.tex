@@ -137,7 +137,7 @@
 \vspace*{2cm}
 {\Huge\bfseries\textcolor{goblue}{Haskell Docker Guide}\\[0.5cm]}
 {\LARGE\textcolor{codegray}{Production-Grade Dockerfiles for ANY Haskell App}\\[0.3cm]}
-{\Large\textcolor{codegray}{From First Principles to Production}\\[2cm]
+{\Large\textcolor{codegray}{From First Principles to Production}\\[2cm]}
 \rule{\textwidth}{1pt}\\[0.5cm]
 {\large Created by OpenCode}\\[0.2cm]
 {\large \today}\\[0.5cm]
@@ -170,7 +170,7 @@ grep -E "^executable |main-is:" *.cabal package.yaml 2>/dev/null | head -6
     \item PATH MOVES by tool/version: stack install dir, cabal dist-newstyle.
 \end{itemize}
   PROOF RITUAL (never skip!):\\
-  - stack: \texttt{--local-bin-path /app/bin} FORCES the path (template does this).\\
+  - stack: \texttt{-{}-local-bin-path /app/bin} FORCES the path (template does this).\\
   - cabal: \texttt{find dist-newstyle -name myapp -type f -executable} AFTER\\
     a local build. COPY exactly what \texttt{find} shows.\\
 \subsection{Step 3 --- Resolver / GHC Pin}
@@ -363,7 +363,7 @@ docker-compose*.yml
 % ============================================================
 \section{ERROR CATALOG --- Haskell (full)}
 \subsection{BUILD: resolver/GHC mismatch (exotic type errors -> pin builder, Step 3);}
-\subsection{binary path guessed (install dir moves -> --local-bin-path / local find}
+\subsection{binary path guessed (install dir moves -> -{}-local-bin-path / local find}
 \subsection{proof, Step 2 --- NEVER guess!); cabal dist-newstyle maze (find ritual);}
 \subsection{hpack confusion (edit package.yaml, NOT the generated .cabal!);}
 \subsection{snapshot downloads (GBs first build --- warm CI cache, Step 10).}

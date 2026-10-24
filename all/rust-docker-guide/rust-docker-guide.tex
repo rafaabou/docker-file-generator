@@ -137,7 +137,7 @@
 \vspace*{2cm}
 {\Huge\bfseries\textcolor{goblue}{Rust Docker Guide}\\[0.5cm]}
 {\LARGE\textcolor{codegray}{Production-Grade Dockerfiles for ANY Rust App}\\[0.3cm]}
-{\Large\textcolor{codegray}{From First Principles to Production}\\[2cm]
+{\Large\textcolor{codegray}{From First Principles to Production}\\[2cm]}
 \rule{\textwidth}{1pt}\\[0.5cm]
 {\large Created by OpenCode}\\[0.2cm]
 {\large \today}\\[0.5cm]
@@ -181,9 +181,9 @@ ls -la Cargo.lock
 \end{lstlisting}
 \begin{itemize}[leftmargin=2cm]
     \item What you see: the file exists (auto-generated, never hand-edited)
-    \item What you use: \texttt{cargo build --release --locked}
+    \item What you use: \texttt{cargo build -{}-release -{}-locked}
 \end{itemize}
-  (\texttt{--locked} = obey receipt, refuse on mismatch --- Rust's \texttt{npm ci}).\\
+  (\texttt{-{}-locked} = obey receipt, refuse on mismatch --- Rust's \texttt{npm ci}).\\
 \subsection{Step 4 --- Port Number}
 \begin{lstlisting}[style=shell]
 grep -rn "bind\|port\|listen\|serve(" --include="*.rs" src/ | grep -vi test | head -8
@@ -219,9 +219,9 @@ ls src/routes/ 2>/dev/null; grep -rn "health\|/ping\|/ready" --include="*.rs" sr
 grep -E 'reqwest|hyper|openssl|rustls' Cargo.toml
 \end{lstlisting}
 \begin{itemize}[leftmargin=2cm]
-    \item Match -> builder needs \texttt{musl-dev pkgconfig openssl-dev
+    \item Match -> builder needs \texttt{musl-dev pkgconfig openssl-dev openssl-libs-static}
 \end{itemize}
-  openssl-libs-static} (headers + static libs for the musl link), runner needs\\
+  (headers + static libs for the musl link), runner needs\\
   \texttt{tini ca-certificates wget openssl} (knock tool + trust + runtime lib).\\
 \begin{itemize}[leftmargin=2cm]
     \item \texttt{rustls} instead of openssl -> pure Rust TLS; the runtime
@@ -263,7 +263,7 @@ cargo test 2>&1 | tail -3
 \begin{itemize}[leftmargin=2cm]
     \item Tests run on host/CI. \texttt{[dev-dependencies]} (env\_logger etc.) never
 \end{itemize}
-  ship --- \texttt{--locked} release build ignores them automatically.\\
+  ship --- \texttt{-{}-locked} release build ignores them automatically.\\
 \newpage
 
 % ============================================================
@@ -460,15 +460,15 @@ examples/
 \subsubsection{"failed to load source ... git@github.com" / network unreachable}
 FIX: wasmtime-style \texttt{git =} dep + builder without git/network.\\
 PROOF: Step 2 grep shows \texttt{git =}; builder RUN must include \texttt{git}\\
-and the build needs network (no \texttt{--offline} with git deps unfetched).\\
+and the build needs network (no \texttt{-{}-offline} with git deps unfetched).\\
 \subsubsection{"failed to run custom build command for openssl-sys"}
 FIX: reqwest/openssl needs compile headers. Builder needs\\
 \texttt{musl-dev pkgconfig openssl-dev openssl-libs-static} (Detective Step 7).\\
 PROOF: Step 7 grep matched reqwest/hyper/openssl (not rustls).\\
-\subsubsection{"error: the lock file ... needs to be updated but --locked was passed"}
+\subsubsection{"error: the lock file ... needs to be updated but -{}-locked was passed"}
 FIX: Card and receipt disagree. Run \texttt{cargo build} (or \texttt{cargo update -p X})\\
 on host to re-sync Cargo.lock, then rebuild.\\
-PROOF: \texttt{git diff --stat Cargo.lock} shows the sync.\\
+PROOF: \texttt{git diff -{}-stat Cargo.lock} shows the sync.\\
 \subsubsection{"cannot find -lssl" / linker errors on alpine}
 FIX: musl links statically --- openssl-dev is headers-only. Keep the\\
 \texttt{rust:1.89-alpine} builder and ADD \texttt{openssl-libs-static}\\
@@ -484,7 +484,7 @@ PROOF: binary lacks all real strings; second build takes <1s (Fresh).\\
 FIX: Relative-path data file never shipped. COPY it in BOTH stages to\\
 the IDENTICAL relative spot (Detective Step 8) + carve\\
 \texttt{!tests/rule\_engine.wasm} out of \texttt{.dockerignore}.\\
-PROOF: \texttt{docker run --rm <img> ls -la tests/} must show the file.\\
+PROOF: \texttt{docker run -{}-rm <img> ls -la tests/} must show the file.\\
 \subsubsection{TLS handshake failure calling HTTPS (ai-service, webhooks)}
 FIX: Runner missing trust material. Needs \texttt{tini ca-certificates wget\\
 openssl} (Detective Step 7). The openssl package stays even for\\
@@ -538,7 +538,7 @@ EXPECT: green --- proves toolchain + git deps resolve\\
 docker run --rm my-rust-app:1 ls /app
 \end{lstlisting}
 EXPECT: binary + (maybe) wasm file ONLY. No src/, no Cargo.toml, no target/\\
-BAD: sources visible $\rightarrow$ COPY --from wrong (copied /app instead of binary)\\
+BAD: sources visible $\rightarrow$ COPY -{}-from wrong (copied /app instead of binary)\\
 \subsection{Step 7 --- WASM PRESENT (if Step 8 applied)}
 \begin{lstlisting}[style=shell]
 docker run --rm my-rust-app:1 ls -la tests/

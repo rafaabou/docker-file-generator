@@ -5,6 +5,7 @@ layout. New cases go in `all/dockerfile-tests/run-all.sh`; when adding
 cases update all THREE count spots: this footer, the `create-dockerfile.sh`
 header, and the `run-all.sh` header.
 
+- Guide refresh (2026-10-24): fixed unbalanced title-page groups, unescaped ampersands, and wrapped `\texttt` spans in the 14 LaTeX language guides; kept `--` command flags from rendering as en dashes; rebuilt every language-guide PDF from the current sources.
 - Repository refresh (2026-10-24): bumped CI and release actions to `actions/checkout@v7`, `actions/setup-python@v7`, and `softprops/action-gh-release@v3`; adopted PEP 639 license metadata (`license = "MIT"`, `license-files`); made releases run the test suite before publishing; grouped Dependabot updates; documented the consolidated repository layout and current 306/352 test counts; refreshed the repository description and topics.
 - Monorepo portability (2026-10-24): fixed `--all` silently generating nothing under bash 5.2, where `nullglob` treated the `(language)` annotations as glob patterns; split the app list with `read -a` and regenerated the skill vendor snapshot.
 - Consolidation (2026-10-24): merged the newer standalone Agent Skill into `skills/dockerfile-generator/` (v1.2.0, 352 smoke tests), fixed `docker run` option ordering in the Python and legacy renderers, added generated `sync-skill-vendor.sh` parity checks, removed the committed `dockerfile-generator/` harness mirror and the ignored `src/` service mirrors, retired the separate skill repository, and added skill verification to CI.

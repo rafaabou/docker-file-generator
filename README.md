@@ -44,6 +44,7 @@ docker_file_generator/         Python runtime, plugins, renderers, configuration
 legacy/                        Bash renderer for Dockerfile-2, compose, check, --all
 config/defaults.yaml           generated defaults copied from the registry
 all/dockerfile-tests/          306-case Bash suite, certification, golden corpus
+all/*-docker-guide/            per-language Docker guides (Markdown, LaTeX, PDF)
 tests/                         Python unit, parity, and documentation tests
 skills/dockerfile-generator/   portable Agent Skill (v1.2.0, 352 smoke tests)
 docs/                          configuration reference and PDF build

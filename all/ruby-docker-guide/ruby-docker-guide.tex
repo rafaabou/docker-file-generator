@@ -137,7 +137,7 @@
 \vspace*{2cm}
 {\Huge\bfseries\textcolor{goblue}{Ruby Docker Guide}\\[0.5cm]}
 {\LARGE\textcolor{codegray}{Production-Grade Dockerfiles for ANY Ruby App}\\[0.3cm]}
-{\Large\textcolor{codegray}{From First Principles to Production}\\[2cm]
+{\Large\textcolor{codegray}{From First Principles to Production}\\[2cm]}
 \rule{\textwidth}{1pt}\\[0.5cm]
 {\large Created by OpenCode}\\[0.2cm]
 {\large \today}\\[0.5cm]
@@ -183,7 +183,7 @@ ls Gemfile.lock
 grep -A 10 "group :development" Gemfile | head -12
 \end{lstlisting}
 \begin{itemize}[leftmargin=2cm]
-    \item What you use: \texttt{RUN bundle config set --local without 'test development' && bundle install}
+    \item What you use: \texttt{RUN bundle config set -{}-local without 'test development' \&\& bundle install}
 \end{itemize}
   (rspec/rubocop never ship).\\
 \subsection{Step 5 --- Port}
@@ -381,7 +381,7 @@ docker-compose*.yml
 % ============================================================
 \section{ERROR CATALOG --- Ruby}
 \subsection{BUILD: native gem fails (need build-base + db-dev per Step 8);}
-\subsection{lock drift (\texttt{bundle lock --local} re-sync on host, rebuild);}
+\subsection{lock drift (\texttt{bundle lock -{}-local} re-sync on host, rebuild);}
 \subsection{precompile without dummy key (SECRET\_KEY\_BASE\_DUMMY=1 is build-only!).}
 \subsection{RUNTIME: missing master key (no master.key in image BY DESIGN ->}
 \subsection{-e RAILS\_MASTER\_KEY, else "Missing encryption key" crash);}

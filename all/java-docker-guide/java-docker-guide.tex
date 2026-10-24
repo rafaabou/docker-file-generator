@@ -137,7 +137,7 @@
 \vspace*{2cm}
 {\Huge\bfseries\textcolor{goblue}{Java Docker Guide}\\[0.5cm]}
 {\LARGE\textcolor{codegray}{Production-Grade Dockerfiles for ANY Java App}\\[0.3cm]}
-{\Large\textcolor{codegray}{From First Principles to Production}\\[2cm]
+{\Large\textcolor{codegray}{From First Principles to Production}\\[2cm]}
 \rule{\textwidth}{1pt}\\[0.5cm]
 {\large Created by OpenCode}\\[0.2cm]
 {\large \today}\\[0.5cm]
@@ -186,7 +186,7 @@ grep -E "finalName|<artifactId>" pom.xml | head -3; grep -E "archivesBaseName|ap
 \begin{itemize}[leftmargin=2cm]
     \item Maven -> \texttt{target/<artifact>-<version>.jar} (Spring: executable).
     \item Gradle -> \texttt{build/libs/*.jar} (bootJar/shadowJar = fat, runnable).
-    \item What you use: the \texttt{COPY --from=builder .../*.jar app.jar} line.
+    \item What you use: the \texttt{COPY -{}-from=builder .../*.jar app.jar} line.
 \end{itemize}
   Thin jar + lib/ folder? Copy both, adjust \texttt{-cp}.\\
 \subsection{Step 5 --- Port Number}
@@ -222,7 +222,7 @@ grep -rn "Xmx\|MaxRAMPercentage" Dockerfile* *.md 2>/dev/null | head -3
     \item JVM defaults assume BIG machines --- in a 512MB box it dies.
     \item What you use: \texttt{ENV JAVA\_OPTS="-XX:MaxRAMPercentage=75.0"}
 \end{itemize}
-  (percentage, not fixed MB --- scales with \texttt{--memory} flag).\\
+  (percentage, not fixed MB --- scales with \texttt{-{}-memory} flag).\\
 \subsection{Step 9 --- Framework}
 \begin{lstlisting}[style=shell]
 grep -E "spring-boot|quarkus|micronaut|ktor|javalin" pom.xml build.gradle* 2>/dev/null | head -5
@@ -400,7 +400,7 @@ Gradle: need \texttt{bootJar}/\texttt{shadowJar} output; Maven: spring-boot repa
 PROOF: \texttt{jar tf app.jar | grep -i "main\textbackslash{}|BooT-INF"} --- fat jar has BOOT-INF/.\\
 \subsubsection{Quarkus "quarkus-run.jar not found"}
 FIX: Fast-jar layout: runner needs the WHOLE \texttt{quarkus-app/} dir, not\\
-one jar. \texttt{COPY --from=builder /app/target/quarkus-app/ ./}\\
+one jar. \texttt{COPY -{}-from=builder /app/target/quarkus-app/ ./}\\
 PROOF: Step 9 framework=quarkus -> copy the directory.\\
 \subsection{RUNTIME ERRORS}
 \subsubsection{Starts then OOMKilled (exit 137)}
@@ -427,7 +427,7 @@ PROOF: log line \texttt{Tomcat started on port(s): N} is the PEN.\\
 \section{VERIFY CHECKLIST --- Java (12 Steps)}
 \subsection{Step 1 --- BUILD \texttt{docker build -t my-java-app:1 .}}
 EXPECT green. ERROR wrong JDK $\rightarrow$ match Step 2. ERROR thin jar $\rightarrow$ bootJar/shadowJar.\\
-\subsection{Step 2 --- RUN \texttt{docker run -d -p 8080:8080 --name my-java-app my-java-app:1}}
+\subsection{Step 2 --- RUN \texttt{docker run -d -p 8080:8080 -{}-name my-java-app my-java-app:1}}
 EXPECT stays up (slow start 20-60s is NORMAL --- wait before judging).\\
 \subsection{Step 3 --- HEALTH \texttt{curl -s localhost:8080/actuator/health}}
 EXPECT \texttt{\{"status":"UP"\}}. 404 $\rightarrow$ actuator dep missing (Step 6).\\
@@ -435,13 +435,13 @@ EXPECT \texttt{\{"status":"UP"\}}. 404 $\rightarrow$ actuator dep missing (Step 
 EXPECT \texttt{Started Application} + \texttt{Tomcat started on port(s): 8080} (= PEN).\\
 \subsection{Step 5 --- TESTS OUTSIDE \texttt{./mvnw -B test} (or \texttt{./gradlew test})}
 EXPECT green --- proves toolchain.\\
-\subsection{Step 6 --- NO JDK IN BOX \texttt{docker run --rm my-java-app:1 which javac || echo CLEAN}}
+\subsection{Step 6 --- NO JDK IN BOX \texttt{docker run -{}-rm my-java-app:1 which javac || echo CLEAN}}
 EXPECT \texttt{CLEAN} (JRE runner has no compiler).\\
-\subsection{Step 7 --- JAR LAYOUT \texttt{docker run --rm my-java-app:1 ls -la /app}}
+\subsection{Step 7 --- JAR LAYOUT \texttt{docker run -{}-rm my-java-app:1 ls -la /app}}
 EXPECT exactly \texttt{app.jar} (+ \texttt{quarkus-app/} dir for Quarkus). No src/, no target/.\\
 \subsection{Step 8 --- NON-ROOT \texttt{docker exec my-java-app id}}
 EXPECT non-root app user.\\
-\subsection{Step 9 --- MEMORY \texttt{docker stats --no-stream my-java-app}}
+\subsection{Step 9 --- MEMORY \texttt{docker stats -{}-no-stream my-java-app}}
 EXPECT stable under the box limit (MaxRAMPercentage respected, no 137).\\
 \subsection{Step 10 --- POLITE STOP \texttt{time docker stop my-java-app}}
 EXPECT quick (tini). Spring shutdown hooks finish flights first.\\
