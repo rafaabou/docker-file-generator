@@ -8,17 +8,16 @@
 set -euo pipefail
 
 SKILL_NAME="dockerfile-generator"
-SKILL_VERSION="1.0.0"
+SKILL_VERSION="1.2.0"
 UPSTREAM_VERSION="0.1.0"
-UPSTREAM_COMMIT="2c0fbaf"
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-SKILL_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+SKILL_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd -P)"
 
 # Allow an explicit runtime checkout during development. The default is the
 # self-contained snapshot that ships with the skill.
 if [ -n "${DOCKERFILE_GENERATOR_HOME:-}" ]; then
-    if ! GENERATOR_ROOT="$(cd -- "$DOCKERFILE_GENERATOR_HOME" 2>/dev/null && pwd)"; then
+    if ! GENERATOR_ROOT="$(cd -- "$DOCKERFILE_GENERATOR_HOME" 2>/dev/null && pwd -P)"; then
         echo "ERROR: DOCKERFILE_GENERATOR_HOME is not a directory: $DOCKERFILE_GENERATOR_HOME" >&2
         exit 1
     fi
@@ -40,6 +39,9 @@ Project selection:
 Skill options:
   --check-deps             Check required and optional runtime dependencies
   --upstream-help          Show the vendored generator's full help
+  --backup                 Back up existing generated files before writing (default)
+  --no-backup              Do not back up existing generated files
+  --no-clobber             Refuse to overwrite existing generated files
   -V, --version            Show the skill version
   -h, --help               Show this help
 
@@ -56,7 +58,8 @@ Generator options (forwarded):
   --validate-config        Validate configuration and stop
   --print-config           Print the resolved configuration as JSON
   --explain KEY            Explain one resolved option
-  --                       Forward the remaining arguments as-is
+  --                       End wrapper parsing; forward remaining flags and
+                           accept at most one positional project directory
 
 Examples:
   bash scripts/generate.sh --dry-run
@@ -68,7 +71,13 @@ Notes:
   * --all cannot be combined with --compose.
   * --dry-run and --check cannot be combined.
   * --no-dockerfile-2 is the fastest path for Dockerfile-1-only work.
-  * The wrapper propagates the generator's exit code.
+  * Existing generated files are copied to a per-project state directory before
+    they are overwritten. Use --no-backup to skip that safety copy.
+  * --no-clobber turns overwrite into a hard error instead.
+  * --check compares key Dockerfile instruction groups, not every line; use git
+    diff for a full content review.
+  * The wrapper propagates the generator's exit code (2 from --check means no
+    baseline exists yet).
 EOF
 }
 
@@ -99,16 +108,62 @@ check_required_deps() {
     fi
 
     if command -v python3 >/dev/null 2>&1; then
-        local missing
-        missing="$(python3 - <<'PY'
-import importlib.util
+        if ! python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then
+            echo "[MISSING] python3 3.10+ required (found $(python3 -V 2>&1))" >&2
+            ok=0
+        fi
 
-wanted = ("click", "yaml", "jinja2")
-print(" ".join(name for name in wanted if importlib.util.find_spec(name) is None))
+        local package_issues
+        package_issues="$(python3 - <<'PY'
+import importlib.util
+import re
+
+wanted = {
+    "click": ("click", (8, 1), (9, 0)),
+    "yaml": ("PyYAML", (6, 0), (7, 0)),
+    "jinja2": ("Jinja2", (3, 1), (4, 0)),
+}
+
+
+def key(value):
+    parts = [int(part) for part in re.findall(r"\d+", value)[:3]]
+    while len(parts) < 3:
+        parts.append(0)
+    return tuple(parts[:3])
+
+
+try:
+    from importlib import metadata
+except ImportError:  # pragma: no cover - Python 3.10 always has it
+    metadata = None
+
+issues = []
+for module, (distribution, low, high) in wanted.items():
+    if importlib.util.find_spec(module) is None:
+        issues.append(f"{distribution} (missing)")
+        continue
+    version = ""
+    if metadata is not None:
+        try:
+            version = metadata.version(distribution)
+        except metadata.PackageNotFoundError:
+            version = ""
+    if not version:
+        try:
+            version = getattr(__import__(module), "__version__", "")
+        except Exception:
+            version = ""
+    if version and not (low <= key(version) < high):
+        issues.append(f"{distribution} {version} (need >={low[0]}.{low[1]},<{high[0]})")
+print("\n".join(issues))
 PY
 )"
-        if [ -n "$missing" ]; then
-            echo "[MISSING] Python packages: $missing" >&2
+        if [ -n "$package_issues" ]; then
+            local issue
+            while IFS= read -r issue; do
+                [ -n "$issue" ] || continue
+                echo "[MISSING] Python package: $issue" >&2
+            done <<<"$package_issues"
             echo "          python3 -m pip install -r \"$SKILL_DIR/requirements.txt\"" >&2
             ok=0
         fi
@@ -132,13 +187,15 @@ report_optional_deps() {
 }
 
 version() {
-    printf '%s %s (upstream %s, commit %s)\n' \
-        "$SKILL_NAME" "$SKILL_VERSION" "$UPSTREAM_VERSION" "$UPSTREAM_COMMIT"
+    printf '%s %s (upstream %s)\n' \
+        "$SKILL_NAME" "$SKILL_VERSION" "$UPSTREAM_VERSION"
 }
 
 PROJECT=""
 PASSTHROUGH=()
 CHECK_DEPS_ONLY=0
+BACKUP=1
+NOCLOBBER=0
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -158,6 +215,18 @@ while [ "$#" -gt 0 ]; do
             [ -f "$GENERATOR" ] || die "vendored runtime missing: $GENERATOR"
             exec bash "$GENERATOR" --help
             ;;
+        --backup)
+            BACKUP=1
+            shift
+            ;;
+        --no-backup)
+            BACKUP=0
+            shift
+            ;;
+        --no-clobber)
+            NOCLOBBER=1
+            shift
+            ;;
         --project)
             [ "$#" -ge 2 ] || die "--project requires a directory"
             PROJECT="$2"
@@ -170,17 +239,17 @@ while [ "$#" -gt 0 ]; do
             ;;
         --)
             shift
-            if [ -z "$PROJECT" ] && [ "$#" -gt 0 ]; then
+            while [ "$#" -gt 0 ]; do
                 case "$1" in
-                    -*) ;;
+                    -*) PASSTHROUGH+=("$1") ;;
                     *)
-                        PROJECT="$1"
-                        shift
+                        if [ -z "$PROJECT" ]; then
+                            PROJECT="$1"
+                        else
+                            die "unexpected argument: $1"
+                        fi
                         ;;
                 esac
-            fi
-            while [ "$#" -gt 0 ]; do
-                PASSTHROUGH+=("$1")
                 shift
             done
             ;;
@@ -201,7 +270,7 @@ while [ "$#" -gt 0 ]; do
             if [ -z "$PROJECT" ]; then
                 PROJECT="$1"
             else
-                PASSTHROUGH+=("$1")
+                die "unexpected argument: $1"
             fi
             shift
             ;;
@@ -211,6 +280,9 @@ done
 if [ "$CHECK_DEPS_ONLY" -eq 1 ]; then
     if check_required_deps; then
         echo "[OK] required dependencies are available"
+        if command -v python3 >/dev/null 2>&1; then
+            echo "[OK] python3 $(python3 -V 2>&1 | awk '{print $2}')"
+        fi
         report_optional_deps
         exit 0
     fi
@@ -226,6 +298,105 @@ if ! check_required_deps; then
     echo "Run 'bash \"$0\" --check-deps' for details." >&2
     exit 1
 fi
+
+has_passthrough_flag() {
+    local want="$1"
+    local arg
+    for arg in "${PASSTHROUGH[@]}"; do
+        if [ "$arg" = "$want" ]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+WRITES_FILES=1
+for _arg in "${PASSTHROUGH[@]}"; do
+    case "$_arg" in
+        --dry-run|--check|--print-config|--validate-config|--explain)
+            WRITES_FILES=0
+            ;;
+    esac
+done
+
+OUTPUT_FILES=()
+
+collect_output_files() {
+    OUTPUT_FILES=()
+    local file
+
+    if has_passthrough_flag --all; then
+        for file in \
+            "$PROJECT"/*Dockerfile-1 \
+            "$PROJECT"/*Dockerfile-2 \
+            "$PROJECT"/*.dockerignore-1 \
+            "$PROJECT"/*.dockerignore-2 \
+            "$PROJECT"/.dockerignore-1 \
+            "$PROJECT"/.dockerignore-2; do
+            if [ -f "$file" ]; then
+                OUTPUT_FILES+=("$file")
+            fi
+        done
+    else
+        for file in Dockerfile-1 Dockerfile-2 .dockerignore .dockerignore-1 .dockerignore-2 compose.yaml; do
+            if [ -f "$PROJECT/$file" ]; then
+                OUTPUT_FILES+=("$PROJECT/$file")
+            fi
+        done
+        if has_passthrough_flag --init && [ -f "$PROJECT/dockerfile.conf" ]; then
+            OUTPUT_FILES+=("$PROJECT/dockerfile.conf")
+        fi
+    fi
+}
+
+check_no_clobber() {
+    if [ "$NOCLOBBER" -ne 1 ] || [ "$WRITES_FILES" -ne 1 ]; then
+        return 0
+    fi
+
+    collect_output_files
+    if [ "${#OUTPUT_FILES[@]}" -eq 0 ]; then
+        return 0
+    fi
+
+    {
+        printf 'ERROR: refusing to overwrite existing generated files (--no-clobber):\n'
+        printf '  %s\n' "${OUTPUT_FILES[@]}"
+        printf 'Remove or back up the files, or rerun without --no-clobber.\n'
+    } >&2
+    exit 1
+}
+
+backup_outputs() {
+    if [ "$BACKUP" -ne 1 ] || [ "$WRITES_FILES" -ne 1 ]; then
+        return 0
+    fi
+
+    collect_output_files
+    if [ "${#OUTPUT_FILES[@]}" -eq 0 ]; then
+        return 0
+    fi
+
+    local state_root
+    local key
+    local stamp
+    local backup_dir
+    local file
+
+    state_root="${XDG_STATE_HOME:-${HOME:-/tmp}/.local/state}"
+    key="$(printf '%s' "$PROJECT" | cksum | awk '{print $1}')"
+    stamp="$(date +%Y%m%d-%H%M%S)-$$"
+    backup_dir="$state_root/dockerfile-generator/backups/$key/$stamp"
+
+    mkdir -p -- "$backup_dir" || die "cannot create backup directory: $backup_dir"
+    for file in "${OUTPUT_FILES[@]}"; do
+        cp -p -- "$file" "$backup_dir/$(basename -- "$file")" || die "failed to back up: $file"
+    done
+    printf '[dockerfile-generator] backup: %s\n' "$backup_dir"
+}
+
+check_no_clobber
+backup_outputs
 
 printf '[dockerfile-generator] project: %s\n' "$PROJECT"
 printf '[dockerfile-generator] runtime: %s\n' "$GENERATOR"
@@ -245,6 +416,9 @@ fi
 if [ "$rc" -eq 0 ]; then
     echo "[dockerfile-generator] PASS (exit 0)"
 else
+    if [ "$rc" -eq 2 ] && has_passthrough_flag --check; then
+        echo "[dockerfile-generator] CHECK: no Dockerfile-1 baseline; run once without --check first." >&2
+    fi
     echo "[dockerfile-generator] FAIL (exit $rc)" >&2
 fi
 exit "$rc"

@@ -4426,18 +4426,20 @@ for _n in $ENV_ARG_NAMES $ENV_ARG_SECRETS; do
     _run_envs="${_run_envs} -e ${_n}=..."
 done
 if [ -n "$_run_envs" ]; then
-    echo "# docker run --rm ${_img}:1 \\"
+    echo "# docker run --rm \\"
     if [ "$CLIENT_SHAPE" = "1" ]; then
-        echo "#  ${_run_envs# }"
+        echo "#  ${_run_envs# } \\"
+        echo "#   ${_img}:1"
     else
         echo "#  ${_run_envs# } \\"
-        echo "#   -p ${PORT}:${PORT}"
+        echo "#   -p ${PORT}:${PORT} \\"
+        echo "#   ${_img}:1"
     fi
 else
     if [ "$CLIENT_SHAPE" = "1" ]; then
         echo "# docker run --rm ${_img}:1"
     else
-        echo "# docker run --rm ${_img}:1 -p ${PORT}:${PORT}"
+        echo "# docker run --rm -p ${PORT}:${PORT} ${_img}:1"
     fi
 fi
 } >> Dockerfile-1

@@ -1,20 +1,22 @@
 # dockerfile-generator
 
 A portable AI skill for generating production-ready Dockerfiles from a project
-tree. It wraps the Docker File Generator runtime for 15 languages and targets:
+tree. It wraps the Docker File Generator runtime for 15 targets (14 languages
+plus SPA frameworks):
 
 > Python, Go, Node.js, Rust, Java, Kotlin, Ruby, C#, PHP, Swift, Scala,
 > Elixir, Clojure, Haskell, and SPA frameworks (Vue, Vite, React-style).
 
 The skill follows the open Agent Skills format: a `SKILL.md` file plus
-supporting scripts, references, and a pinned runtime snapshot. One package works
-with Claude Code, OpenAI Codex, Cursor, GitHub Copilot, Google Antigravity,
+supporting scripts, references, and a generated runtime snapshot. One package
+works with Claude Code, OpenAI Codex, Cursor, GitHub Copilot, Google Antigravity,
 Devin Desktop, OpenCode, Cline, and Kiro.
 
 ## What it does
 
 - Detects the language, framework, package manager, port, and health endpoint.
-- Writes a multi-stage `Dockerfile-1` built from project source.
+- Writes a `Dockerfile-1` built from project source (multi-stage for most
+  targets).
 - Writes `Dockerfile-2` for release/package-registry installs where supported.
 - Writes `.dockerignore` files and optional `compose.yaml`.
 - Supports monorepos with `--all`.
@@ -31,6 +33,9 @@ Devin Desktop, OpenCode, Cline, and Kiro.
 | `docker` + `hadolint` | Optional build/lint verification |
 | `git` | Optional repository metadata |
 
+macOS ships bash 3.2, which is too old. Install a current bash with
+`brew install bash` and invoke the scripts with that binary, or use Linux/WSL.
+
 Install the Python dependencies:
 
 ```bash
@@ -45,20 +50,39 @@ sudo apt install python3-yaml python3-jinja2 python3-click
 
 ## Install
 
-Clone the package, then run the installer from the repository root:
+Clone the main repository, then run the installer from the skill directory:
 
 ```bash
-git clone https://github.com/rafaabou/dockerfile-generator-skill.git
-cd dockerfile-generator-skill
+git clone https://github.com/rafaabou/docker-file-generator.git
+cd docker-file-generator/skills/dockerfile-generator
 bash scripts/install.sh --platform <agent> --scope project
 ```
 
 The installer copies the complete skill folder, including `scripts/` and the
-vendored runtime, so the installed skill is self-contained.
+vendored runtime, so the installed skill is self-contained. It copies into a
+temporary sibling directory and swaps it into place, then verifies that
+`SKILL.md` and `vendor/create-dockerfile.sh` exist.
 
 The default scope is `project` and the default project root is the current
 directory. Use `--project-root /path/to/repo` to install into another
 repository, or `--scope global` for a user-level installation.
+
+Safety behavior:
+
+- Existing destinations are refused unless `--force` is given.
+- Destructive targets are rejected: `/`, top-level system directories, your
+  home directory itself, the skill source itself, a directory inside the skill
+  source, or a destination that contains the skill source.
+- An unsafe `--project-root` (filesystem root, a top-level system directory, or
+  your home directory itself) is rejected; use `--scope global` for a
+  user-level install.
+- `--platform all` checks every destination before writing any of them, so a
+  single conflict does not leave a half-installed set.
+- `--uninstall` removes a destination, but only after confirming it contains a
+  `dockerfile-generator` `SKILL.md`; use `--force` to override that check.
+- `--dry-run` performs the same validation and conflict checks without writing.
+
+`--target` is an exact skill folder, not the parent `skills/` directory.
 
 ### Install matrix
 
@@ -112,6 +136,12 @@ bash scripts/install.sh --platform antigravity --scope global --dry-run
 # Symlink instead of copy (useful while developing the skill)
 bash scripts/install.sh --platform cline --scope project --link
 
+# Remove one installed copy
+bash scripts/install.sh --platform claude --scope project --uninstall
+
+# Remove every copy for the current scope
+bash scripts/install.sh --platform all --scope project --uninstall
+
 # List all destinations
 bash scripts/install.sh --list
 ```
@@ -126,7 +156,8 @@ fallback.
 
 The installer refuses to overwrite an existing destination unless `--force` is
 given. Use `--dry-run` first. `--target` is the exact skill folder, not the
-parent skills directory.
+parent skills directory. Both `--platform all --dry-run` and
+`--platform all --uninstall --dry-run` preview the whole set.
 
 ### Manual install
 
@@ -136,7 +167,7 @@ runtime are required.
 
 ```bash
 mkdir -p .claude/skills/dockerfile-generator
-cp -a /path/to/dockerfile-generator-skill/. .claude/skills/dockerfile-generator/
+cp -a /path/to/docker-file-generator/skills/dockerfile-generator/. .claude/skills/dockerfile-generator/
 ```
 
 ### Fallback adapters
@@ -176,6 +207,9 @@ bash "$SKILL_DIR/scripts/generate.sh" --compose
 # Verify Dockerfile-1 still matches detection
 bash "$SKILL_DIR/scripts/generate.sh" --check
 
+# Refuse to overwrite any existing generated file
+bash "$SKILL_DIR/scripts/generate.sh" --no-clobber
+
 # Monorepo
 bash "$SKILL_DIR/scripts/generate.sh" --all
 ```
@@ -183,6 +217,49 @@ bash "$SKILL_DIR/scripts/generate.sh" --all
 The wrapper accepts `--project /path/to/app` to run against another directory.
 It also forwards generator flags such as `--config`, `--explain`,
 `--print-config`, `--validate-config`, and `--no-config`.
+
+### Backups and overwrites
+
+Before a run that writes files, the wrapper copies any existing `Dockerfile-1`,
+`Dockerfile-2`, `.dockerignore*`, and `compose.yaml` to:
+
+```text
+${XDG_STATE_HOME:-$HOME/.local/state}/dockerfile-generator/backups/<project-key>/<timestamp>-<pid>/
+```
+
+The backup is outside the project so it never enters the Docker build context.
+The run prints the exact `backup:` path. Use `--no-backup` to disable the copy,
+or `--no-clobber` to fail instead of overwriting. Backups are not pruned
+automatically; delete old timestamp directories when they are no longer needed.
+
+### `--check` semantics
+
+`--check` compares selected instruction groups (`FROM`, `EXPOSE`,
+`HEALTHCHECK`, `ENTRYPOINT`, `CMD`, `USER`, `STOPSIGNAL`, `LABEL`, `VOLUME`,
+`ARG`, `ENV`, `RUN`), OCI `LABEL` continuation lines, `.dockerignore-1`, and any
+existing `Dockerfile-2` / `.dockerignore-2`. It ignores `COPY`, `WORKDIR`, and
+comments, so it is not a full content diff.
+
+| Exit | Meaning |
+| --- | --- |
+| `0` | No drift detected |
+| `1` | Drift detected, or generation failed |
+| `2` | No `Dockerfile-1` baseline; generate once without `--check` |
+
+For a full review, use `git diff`, hadolint, and the project's tests.
+
+### Monorepo output
+
+`--all` writes one prefixed set per application:
+
+```text
+frontend.Dockerfile-1
+frontend.dockerignore-1
+backend.Dockerfile-1
+backend.dockerignore-1
+```
+
+Build one with `docker build -f frontend.Dockerfile-1 -t frontend:1 .`.
 
 For the upstream `create-dockerfile.sh` help text:
 
@@ -203,12 +280,14 @@ dockerfile-generator/
 ├── requirements.txt
 ├── adapters/                # fallbacks for older/non-native agent setups
 ├── references/              # flags, languages, troubleshooting, upstream notes
+├── Makefile                 # test, lint, check-deps, verify
 ├── scripts/
 │   ├── generate.sh          # portable wrapper around the vendored runtime
-│   └── install.sh           # per-agent installer
+│   ├── install.sh           # per-agent installer
+│   └── verify.sh            # syntax checks plus the smoke suite
 ├── tests/
 │   └── smoke.sh             # self-contained smoke suite
-└── vendor/                  # pinned Docker File Generator snapshot
+└── vendor/                  # generated Docker File Generator snapshot
     ├── create-dockerfile.sh
     ├── docker_file_generator/
     ├── legacy/create-dockerfile-legacy.sh
@@ -218,26 +297,33 @@ dockerfile-generator/
 
 ## Test
 
-The smoke suite checks frontmatter, shell syntax, Python imports, help and
-dependency paths, five language fixtures, dry-run/check/compose/monorepo modes,
-configuration resolution, path handling, and install behavior:
+The smoke suite covers frontmatter and version consistency, shell syntax,
+Python imports, help and dependency paths, all 15 targets, Dockerfile
+invariants, dry-run/check/compose/monorepo modes, configuration resolution,
+backups, `--no-clobber`, path handling, and installer safety:
 
 ```bash
-bash tests/smoke.sh
+bash tests/smoke.sh   # or: make test
 ```
 
 It uses temporary directories and cleans them up on success. Docker is not
 required because the suite uses `--fast` and `--no-dockerfile-2` where
 appropriate.
 
+Run every local check at once:
+
+```bash
+make verify            # or: bash scripts/verify.sh
+```
+
 This package intentionally ships without automatic GitHub Actions workflows.
-Run the smoke suite locally, or trigger any future workflow manually.
+Run the checks locally, or trigger any future workflow manually.
 
 Useful individual checks:
 
 ```bash
-bash -n scripts/generate.sh scripts/install.sh tests/smoke.sh
-bash scripts/generate.sh --check-deps
+make lint              # bash -n on every script
+make check-deps        # required and optional runtime dependencies
 bash scripts/install.sh --list
 python3 - <<'PY'
 import yaml
@@ -252,12 +338,12 @@ PY
 This package, including the vendored runtime snapshot, is MIT licensed. See
 `LICENSE` and `NOTICE`.
 
-`vendor/` is a pinned snapshot of
-`https://github.com/rafaabou/docker-file-generator` at commit `2c0fbaf`. The
-upstream repository remains private and does not separately declare a license.
-The copyright holder has authorized distribution of this snapshot under the MIT
-license as part of this package. That authorization applies to the snapshot as
-distributed here, not to the upstream repository itself.
+`vendor/` is generated from
+`https://github.com/rafaabou/docker-file-generator` by
+`all/dockerfile-tests/sync-skill-vendor.sh`. The snapshot is self-contained and
+carries no local patches: runtime fixes are applied upstream and re-vendored.
+See `vendor/UPSTREAM.txt` for provenance and the content hash. The upstream
+project is MIT licensed; see the repository `LICENSE`.
 
 Third-party Python dependencies are not vendored. Install them from
 `requirements.txt`.

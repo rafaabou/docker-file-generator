@@ -1,21 +1,22 @@
 ---
 name: dockerfile-generator
-description: Generate production-ready Dockerfiles, .dockerignore files, and optional compose.yaml for 15 languages. Use when containerizing an app, refreshing a Dockerfile, or adding a monorepo build.
+description: Generate production-ready Dockerfiles, .dockerignore files, and optional compose.yaml for 15 targets (14 languages plus SPA frameworks). Use when containerizing an app, refreshing a Dockerfile, or adding a monorepo build.
 license: MIT
 compatibility: Requires bash 4.4+, python3 3.10+, and the Python packages click, PyYAML, and Jinja2. Docker, hadolint, and shellcheck are optional.
 metadata:
-  version: "1.0.0"
+  version: "1.2.0"
   author: "Mohamed Rafaa TOUNEKTI"
   upstream: "https://github.com/rafaabou/docker-file-generator"
-  upstream-commit: "2c0fbaf"
+  upstream-version: "0.1.0"
 ---
 
 # Dockerfile Generator
 
 Generate Dockerfiles from the project itself, not from a blank template. The
 bundled runtime detects the language, framework, package manager, port, and
-health endpoint, then writes a multi-stage `Dockerfile-1` and, where supported,
-a release-asset `Dockerfile-2`, plus the matching `.dockerignore` files.
+health endpoint, then writes a `Dockerfile-1` (multi-stage for most targets) and,
+where supported, a release-asset `Dockerfile-2`, plus the matching
+`.dockerignore` files.
 
 ## When to use
 
@@ -73,6 +74,8 @@ verification failed; read stderr before retrying.
 | Also write `compose.yaml` | `--compose` |
 | Monorepo, one app at a time | `--all` |
 | Verify Dockerfile-1 matches detection | `--check` |
+| Refuse to overwrite existing output | `--no-clobber` |
+| Skip the automatic backup copy | `--no-backup` |
 | Create a starter `dockerfile.conf` | `--init` |
 | Use a specific config file | `--config dockerfile.yaml` |
 | Ignore all config files | `--no-config` |
@@ -82,7 +85,23 @@ verification failed; read stderr before retrying.
 | Show the upstream full help | `--upstream-help` |
 
 `--all` cannot be combined with `--compose`; run `--compose` separately in each
-application directory. `--dry-run` and `--check` cannot be combined.
+application directory. `--dry-run` and `--check` cannot be combined. Pass at most
+one positional project directory; use `--project` for clarity.
+
+### Backups and overwrite safety
+
+Before overwriting generated files, the wrapper copies the existing
+`Dockerfile-1`, `Dockerfile-2`, `.dockerignore*`, and `compose.yaml` to a
+per-project state directory:
+
+```text
+${XDG_STATE_HOME:-$HOME/.local/state}/dockerfile-generator/backups/<project-key>/<timestamp>-<pid>/
+```
+
+The backup lives outside the build context on purpose, so it is never sent to
+the Docker daemon. If a run goes wrong, copy the files back from the printed
+`backup:` path. Use `--no-backup` to skip the copy, or `--no-clobber` to fail
+instead when an output file already exists.
 
 ## Configuration
 
@@ -115,26 +134,45 @@ A successful run normally writes:
 - `.dockerignore` or `.dockerignore-1` / `.dockerignore-2`
 - `compose.yaml` only when `--compose` is used
 
+In monorepo mode (`--all`), output is prefixed per application, for example
+`frontend.Dockerfile-1` and `frontend.dockerignore-1`. Build it with:
+
+```bash
+docker build -f frontend.Dockerfile-1 -t frontend:1 .
+```
+
 After generation:
 
 1. Inspect the files and confirm the base image, build stages, exposed port,
    health check, and runtime user are appropriate.
-2. Check that no existing user files were overwritten unexpectedly.
+2. Check the printed `backup:` path when an existing file was replaced.
 3. Run `hadolint Dockerfile-1` if hadolint is available.
 4. Run the project's build or tests when the environment allows it.
 5. Use `--check` to confirm Dockerfile-1 still matches current detection.
 
-`--check` verifies detection output; it does not lint arbitrary hand edits.
-Use hadolint and the project's own tests for that.
+`--check` has deliberate limits:
+
+- It compares selected instruction groups (`FROM`, `EXPOSE`, `HEALTHCHECK`,
+  `ENTRYPOINT`, `CMD`, `USER`, `STOPSIGNAL`, `LABEL`, `VOLUME`, `ARG`, `ENV`,
+  and `RUN`), OCI `LABEL` continuation lines, `.dockerignore-1`, and any
+  existing `Dockerfile-2` / `.dockerignore-2`. It ignores `COPY`, `WORKDIR`, and
+  comments.
+- Exit `0` means no drift, exit `1` means real drift, and exit `2` means there
+  is no `Dockerfile-1` baseline yet. Run once without `--check` first.
+- It is a detection consistency check, not a linter or a full content diff. Use
+  `git diff`, hadolint, and the project's tests for a full review.
 
 ## Safety rules for the agent
 
 - Run `git status` and `--dry-run` before generating in a repository that may
   already contain `Dockerfile-1`, `Dockerfile-2`, `.dockerignore*`, or
-  `compose.yaml`. The generator can overwrite generated paths.
+  `compose.yaml`. The generator can overwrite generated paths, although the
+  wrapper backs them up by default.
 - Do not silently overwrite a user's hand-written Dockerfile. If one exists,
-  show the diff or ask before replacing it.
-- Do not modify `vendor/`. It is a pinned runtime snapshot covered by this
+  show the diff or ask before replacing it. Prefer `--no-clobber` when the
+  existing files must be preserved exactly.
+- Keep the printed backup path until the generated output has been reviewed.
+- Do not modify `vendor/`. It is a generated runtime snapshot covered by this
   package's MIT license; update it only through a deliberate snapshot refresh.
 - Do not add secrets, private registry credentials, or host-specific paths to
   generated files.
@@ -157,7 +195,8 @@ For tools that do not load `SKILL.md`, use `adapters/AGENTS.md` (generic),
 
 ## Troubleshooting
 
-- **`python3` missing** - install Python 3.10 or newer.
+- **`python3` missing or too old** - install Python 3.10 or newer; run
+  `--check-deps` to see the detected version.
 - **Missing Python packages** - run
   `python3 -m pip install -r "$SKILL_DIR/requirements.txt"`.
 - **Docker/hadolint unavailable** - use `--fast`; verification is skipped.
@@ -167,9 +206,19 @@ For tools that do not load `SKILL.md`, use `adapters/AGENTS.md` (generic),
 - **Dockerfile-2 missing** - not every language/target supports it; run
   `--no-dockerfile-2` if Dockerfile-1 is all that is needed.
 - **Path with spaces** - quote the path; the wrapper handles spaces.
+- **`--check` exits 2** - there is no `Dockerfile-1` baseline yet. Generate
+  once without `--check`, then rerun the check.
 - **`--check` reports drift** - the existing Dockerfile-1 no longer matches
   detection. Review the diff and regenerate, or keep the hand-written file and
   document why.
+- **Need the previous generated files** - restore them from the `backup:` path
+  printed during the run.
+- **macOS uses bash 3.2** - install a newer bash (`brew install bash`) and run
+  the scripts with it; the wrapper requires bash 4.4+.
+- **Installer refuses a destination** - it will not write to `/`, system
+  directories, your home directory itself, the skill source, or a directory
+  that would nest the source inside the destination. Choose a normal skills
+  path or `--target`.
 
 More detail: `references/FLAGS.md`, `references/LANGUAGES.md`,
 `references/TROUBLESHOOTING.md`, and `references/UPSTREAM.md`.

@@ -12,11 +12,14 @@ bash scripts/generate.sh --upstream-help
 | Option | Meaning |
 | --- | --- |
 | `DIR` / `--project DIR` | Project directory. Defaults to the current directory. |
-| `--check-deps` | Check `bash`, `python3`, `click`, `PyYAML`, `Jinja2`, and the vendored runtime. Also reports optional tools. |
+| `--check-deps` | Check `bash` 4.4+, `python3` 3.10+, `click`, `PyYAML`, `Jinja2`, and the vendored runtime. Also reports optional tools and the detected Python version. |
 | `--upstream-help` | Executes the vendored `create-dockerfile.sh --help`. |
+| `--backup` | Back up existing generated files before writing (default). |
+| `--no-backup` | Skip the automatic backup copy. |
+| `--no-clobber` | Refuse to overwrite any existing generated file; exits `1` before writing. |
 | `-V`, `--version` | Prints the skill and upstream snapshot versions. |
 | `-h`, `--help` | Prints the skill wrapper help. |
-| `--` | Forwards every remaining argument to the upstream wrapper unchanged. |
+| `--` | Ends wrapper parsing. Remaining flags are forwarded; one positional directory is still accepted as the project, and a second is rejected. |
 
 ## Generator flags
 
@@ -28,7 +31,7 @@ bash scripts/generate.sh --upstream-help
 | `--fast` | Same as selected mode | Skips Docker build and hadolint checks. |
 | `--compose` | Also `compose.yaml` | App plus detected backing services, with health-gated `depends_on`. |
 | `--all` | One Dockerfile set per app | Monorepo mode. Cannot be combined with `--compose`. |
-| `--check` | Nothing | Verifies `Dockerfile-1` still matches detection; exits nonzero on drift. Cannot be combined with `--dry-run`. |
+| `--check` | Nothing | Verifies `Dockerfile-1` still matches detection. Exit `0` = clean, `1` = drift, `2` = no baseline. Cannot be combined with `--dry-run`. |
 | `--init` | `dockerfile.conf` | Writes a starter config from detection. |
 | `--config FILE` | Selected output | Loads a specific Python configuration file instead of `dockerfile.yaml`. |
 | `--no-config` | Selected output | Ignores configuration files and uses registry defaults. |
@@ -50,6 +53,50 @@ bash scripts/generate.sh --project ~/src/app --no-dockerfile-2 --fast \
 Bash-owned modes (`--compose`, `--check`, `--all`) use the legacy renderer and
 do not interpret those YAML-inspection flags. For those modes, use
 `dockerfile.conf` and environment variables.
+
+## Backups and overwrite protection
+
+When a run will write files, the wrapper collects the existing output paths
+before invoking the generator:
+
+- normal mode: `Dockerfile-1`, `Dockerfile-2`, `.dockerignore`,
+  `.dockerignore-1`, `.dockerignore-2`, `compose.yaml`, and
+  `dockerfile.conf` when `--init` is used
+- `--all` mode: matching `*.Dockerfile-1`, `*.Dockerfile-2`,
+  `*.dockerignore-1`, `*.dockerignore-2`, and root `.dockerignore-*` files
+
+It copies them to:
+
+```text
+${XDG_STATE_HOME:-$HOME/.local/state}/dockerfile-generator/backups/<project-key>/<timestamp>-<pid>/
+```
+
+and prints the directory as `[dockerfile-generator] backup: ...`. The project
+key is a checksum of the resolved project path. The location is outside the
+build context so it cannot be sent to Docker.
+
+- `--backup` is the default; it is accepted explicitly for clarity.
+- `--no-backup` skips the copy.
+- `--no-clobber` fails before writing if any output already exists, unless the
+  run is read-only (`--dry-run`, `--check`, `--print-config`,
+  `--validate-config`, or `--explain`).
+
+These flags do not change generator behavior; they only protect existing files.
+Backups are not pruned automatically, so remove old timestamp directories
+periodically.
+
+### Monorepo output names
+
+`--all` prefixes each output with the application directory name:
+
+```text
+frontend.Dockerfile-1
+frontend.dockerignore-1
+backend.Dockerfile-1
+backend.dockerignore-1
+```
+
+Build with `docker build -f frontend.Dockerfile-1 -t frontend:1 .`.
 
 ## Configuration precedence
 
@@ -126,6 +173,9 @@ bash "$SKILL_DIR/scripts/generate.sh" --project ~/src/api --compose
 # Verify an existing Dockerfile-1
 bash "$SKILL_DIR/scripts/generate.sh" --project ~/src/api --check
 
+# Refuse to overwrite generated files
+bash "$SKILL_DIR/scripts/generate.sh" --project ~/src/api --no-clobber
+
 # Monorepo
 bash "$SKILL_DIR/scripts/generate.sh" --project ~/src/mono --all
 
@@ -136,7 +186,25 @@ bash "$SKILL_DIR/scripts/generate.sh" --project ~/src/api \
 
 ## Exit behavior
 
-The wrapper propagates the upstream exit code. `0` means success. A nonzero
-exit means generation, validation, or `--check` failed; read stderr. The wrapper
-also prints a `PASS` or `FAIL` line after the run. `--check` uses a nonzero exit
-to indicate drift.
+The wrapper propagates the upstream exit code. `0` means success. The wrapper
+also prints a `PASS` or `FAIL` line after the run.
+
+For `--check` specifically:
+
+| Exit | Meaning |
+| --- | --- |
+| `0` | No drift detected |
+| `1` | Drift detected, or the check could not run |
+| `2` | No `Dockerfile-1` baseline; generate once without `--check` |
+
+The wrapper special-cases exit `2` and prints:
+
+```text
+[dockerfile-generator] CHECK: no Dockerfile-1 baseline; run once without --check first.
+```
+
+`--check` compares only selected instruction groups (`FROM`, `EXPOSE`,
+`HEALTHCHECK`, `ENTRYPOINT`, `CMD`, `USER`, `STOPSIGNAL`, `LABEL`, `VOLUME`,
+`ARG`, `ENV`, `RUN`), OCI `LABEL` continuation lines, `.dockerignore-1`, and any
+existing `Dockerfile-2` / `.dockerignore-2`. It ignores `COPY`, `WORKDIR`, and
+comments. Use `git diff`, hadolint, and the project's tests for a full review.

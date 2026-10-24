@@ -38,7 +38,6 @@ coverage.xml
 
 # Harness lock file (recreated by flock)
 all/dockerfile-tests/.run-all.lock
-dockerfile-generator/.run-all.lock
 
 # Personal audio notes
 *.aac
@@ -53,9 +52,6 @@ dockerfile-generator/.run-all.lock
 auth.json
 *.pem
 *.key
-
-# Vendored / mirrored trees: local mirrors of service projects, not source
-src/
 
 # Node modules anywhere (paranoia)
 node_modules/

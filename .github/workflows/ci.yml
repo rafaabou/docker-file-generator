@@ -25,12 +25,12 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install --upgrade pip ruff
       - run: ruff check docker_file_generator tests
-      - name: Check mirror parity
-        run: SYNC_HARNESS_ONLY=1 bash all/dockerfile-tests/sync-copies.sh --check
+      - name: Check skill vendor parity
+        run: bash all/dockerfile-tests/sync-skill-vendor.sh --check
       - name: Install shellcheck
         run: sudo apt-get update && sudo apt-get install -y shellcheck
       - name: Lint shell scripts
-        run: shellcheck -S error create-dockerfile.sh all/dockerfile-tests/*.sh docs/build-guide-pdf.sh
+        run: shellcheck -S error create-dockerfile.sh all/dockerfile-tests/*.sh docs/build-guide-pdf.sh skills/dockerfile-generator/scripts/*.sh skills/dockerfile-generator/tests/*.sh
 
   test:
     runs-on: ubuntu-latest
@@ -57,6 +57,18 @@ jobs:
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -e ".[dev]"
       - run: python -m pytest tests -q --cov=docker_file_generator --cov-report=term-missing --cov-fail-under=70
+
+  skill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -r skills/dockerfile-generator/requirements.txt
+      - run: bash skills/dockerfile-generator/scripts/verify.sh
 
   secret-scan:
     runs-on: ubuntu-latest

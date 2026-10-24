@@ -2,28 +2,29 @@
 
 This skill wraps **Docker File Generator**, a Bash/Python Dockerfile generator.
 The skill itself is thin: it validates dependencies, resolves the project path,
-and forwards flags to a pinned runtime snapshot in `vendor/`.
+and forwards flags to a generated runtime snapshot in `vendor/`.
 
 ## Snapshot provenance
 
 | Field | Value |
 | --- | --- |
 | Source | `https://github.com/rafaabou/docker-file-generator` |
-| Commit | `2c0fbaf9bd9dc20883fb1b676e4f42f9cdda05b6` (`2c0fbaf`) |
-| Snapshot date | 2026-10-23 |
+| Snapshot date | 2026-10-24 |
 | Runtime version | 0.1.0 |
-| License | MIT for this packaged snapshot; upstream is private and has no separate license |
+| License | MIT |
 
-See `vendor/UPSTREAM.txt` for the precise file list and exclusions. The
-snapshot is included for self-contained use and is MIT licensed as part of this
-package. The upstream repository remains private and unlicensed. See
-`../NOTICE`.
+See `vendor/UPSTREAM.txt` for the precise file list, exclusions, and content
+hash. The snapshot is included for self-contained use and is MIT licensed as
+part of this package. See `../NOTICE`.
+
+The snapshot has no local patches. Runtime behavior, including the generated
+`docker run` cheat-sheet, is fixed upstream and then re-vendored.
 
 ## Why vendor a snapshot?
 
-The skill must work when the agent cannot reach GitHub, when the upstream
-repository is private, and when the user has not cloned the generator. Vendoring
-also pins behavior so the skill's smoke tests are reproducible.
+The skill must work when the agent cannot reach GitHub and when the user has not
+cloned the generator. Vendoring also pins behavior so the skill's smoke tests are
+reproducible.
 
 The tradeoff is size and freshness: the snapshot includes the full Python
 package and the 6,000-line legacy Bash renderer. Refresh it deliberately, not on
@@ -46,29 +47,25 @@ every run.
 
 ## Refresh procedure
 
-Only do this when you intend to update the pinned runtime:
+Run this from the upstream repository root:
 
-1. Check out the desired upstream commit.
-2. Run the upstream test suite and confirm the intended behavior:
+1. Make and test the runtime change:
    ```bash
    bash ./all/dockerfile-tests/run-all.sh
    python3 -m pytest tests -q
    ```
-3. Copy the runtime files into `vendor/`, excluding caches:
+2. Regenerate the snapshot:
    ```bash
-   cp create-dockerfile.sh vendor/
-   cp -a docker_file_generator vendor/
-   cp -a legacy vendor/
-   cp -a config vendor/
-   find vendor -type d -name __pycache__ -prune -exec rm -rf {} +
-   find vendor -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
+   bash all/dockerfile-tests/sync-skill-vendor.sh --sync
    ```
-4. Update `vendor/UPSTREAM.txt` and the metadata in `SKILL.md` and
-   `scripts/generate.sh` (`UPSTREAM_COMMIT`).
-5. Run `bash tests/smoke.sh` and inspect the fixture outputs.
-6. Keep the package's `LICENSE` and `NOTICE` with the refreshed snapshot.
+3. Verify the regenerated snapshot:
+   ```bash
+   bash all/dockerfile-tests/sync-skill-vendor.sh --check
+   make -C skills/dockerfile-generator verify
+   ```
+4. Commit the runtime change and the regenerated `vendor/` together.
 
-Do not edit vendored files in place. Keep skill-specific changes in `scripts/`,
+Do not edit vendored files casually. Keep skill-specific changes in `scripts/`,
 `adapters/`, `references/`, or `tests/`.
 
 ## Compatibility contract
@@ -79,8 +76,8 @@ repository's parity tests. A migrated language can be rolled back at any time:
 the wrapper sends Bash-owned modes to the legacy renderer without requiring a
 project configuration change.
 
-The skill does not add automatic CI. If you later publish the package, keep any
-workflow manual-only unless the maintainers explicitly ask for automatic runs.
+The skill is covered by the upstream CI: vendor parity and the smoke suite run
+on every push and pull request.
 
 ## Upstream docs
 

@@ -154,8 +154,5 @@ def test_guide_wrapper_init_example(tmp_path):
 def test_certify_non_default_config_is_documented():
     assert "CERTIFY_CONFIG" in README
     assert "CERTIFY_CONFIG" in GUIDE
-    # The harness mirror is only present where the full test tree is mirrored.
     config = ROOT / "all" / "dockerfile-tests" / "configs" / "non-default.yaml"
-    if not config.is_file():
-        pytest.skip("service mirrors keep the generator, not the test harness")
     assert config.is_file()

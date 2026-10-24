@@ -1,21 +1,22 @@
 # Supported languages and targets
 
 The generator detects the project type from marker files, then renders a
-multi-stage Dockerfile. These are the 15 supported targets and the markers the
-detector typically looks for. Detection is heuristic: use `--dry-run` to see
-what it chose before writing.
+Dockerfile (multi-stage for most targets). These are the 15 supported targets
+(14 languages plus SPA frameworks) and the markers the detector typically looks
+for. Detection is heuristic: use `--dry-run` to see what it chose before
+writing.
 
 | Target | Typical markers | Notes |
 | --- | --- | --- |
 | **Python** | `pyproject.toml`, `requirements.txt`, `Pipfile`, `setup.py`, `poetry.lock`, `environment.yml` | Supports pip, Poetry, Pipenv, conda, and common WSGI/ASGI layouts. |
 | **Go** | `go.mod`, `go.sum` | Multi-stage build with a static runtime image. |
-| **Node.js** | `package.json`, lockfiles (`package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `bun.lockb`) | Detects Express, Fastify, NestJS, Hapi, Koa, and generic Node servers. |
+| **Node.js** | `package.json`, lockfiles (`package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `bun.lockb`) | Detects Express, Fastify, NestJS, Hapi, Koa, and generic Node servers. A build script plus a frontend framework marker takes the SPA path. |
 | **Rust** | `Cargo.toml`, `Cargo.lock` | Multi-stage Cargo build with a slim runtime. |
 | **Java** | `pom.xml`, `build.gradle`, `build.gradle.kts`, `settings.gradle` | Maven/Gradle detection; JVM runtime image. |
 | **Kotlin** | Gradle files with Kotlin plugins, `settings.gradle.kts` | JVM build path. |
 | **Ruby** | `Gemfile`, `Gemfile.lock`, `.ruby-version` | Bundler-based build. |
 | **C#** | `*.csproj`, `*.sln`, `global.json` | .NET SDK build and runtime stages. |
-| **PHP** | `composer.json`, `composer.lock`, `index.php`, `artisan` | PHP-FPM + nginx under supervisord as a non-root user. |
+| **PHP** | `composer.json`, `composer.lock`, `index.php`, `artisan` | PHP-FPM + nginx under supervisord as a non-root user. This is a single runtime stage, not a multi-stage build. |
 | **Swift** | `Package.swift`, `*.xcodeproj` | Swift toolchain image. |
 | **Scala** | `build.sbt`, `project/plugins.sbt` | SBT build path. |
 | **Elixir** | `mix.exs`, `mix.lock` | Mix build/release path. |
@@ -34,6 +35,21 @@ what it chose before writing.
   small and exclude common local artifacts.
 - `compose.yaml` is written only with `--compose`; it includes the app and
   detected backing services with health-gated dependencies.
+
+In monorepo mode (`--all`), each output is prefixed with the application
+directory name:
+
+```text
+frontend.Dockerfile-1
+frontend.dockerignore-1
+backend.Dockerfile-1
+backend.dockerignore-1
+```
+
+Build one with `docker build -f frontend.Dockerfile-1 -t frontend:1 .`.
+
+All targets except PHP normally produce at least two `FROM` stages. PHP uses a
+single PHP-FPM/nginx runtime image under supervisord.
 
 ## Detection and overrides
 

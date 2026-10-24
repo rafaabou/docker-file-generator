@@ -4,10 +4,11 @@ Copyright (c) 2026 Mohamed Rafaa TOUNEKTI
 LICENSE SCOPE
 
 The MIT license in LICENSE covers this entire package, including the original
-skill packaging and the vendored runtime snapshot described below.
+skill packaging and the generated runtime snapshot described below.
 
   SKILL.md
   README.md
+  Makefile
   scripts/
   adapters/
   references/
@@ -19,16 +20,12 @@ skill packaging and the vendored runtime snapshot described below.
 
 VENDORED RUNTIME
 
-The directory vendor/ is a pinned snapshot of:
+The directory vendor/ is a generated snapshot of:
 
   https://github.com/rafaabou/docker-file-generator
-  commit 2c0fbaf
 
-The upstream repository is private and does not separately declare a license.
-The copyright holder of that code has authorized distribution of this snapshot
-under the MIT license as part of this package. That authorization applies to the
-snapshot as distributed here; it does not change the licensing status of the
-upstream repository.
+It is produced by `all/dockerfile-tests/sync-skill-vendor.sh` in the upstream
+repository. The upstream project is MIT licensed; see LICENSE.
 
 Keep LICENSE and this NOTICE with any redistribution of the vendored snapshot.
 

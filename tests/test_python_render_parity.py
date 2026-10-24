@@ -80,6 +80,10 @@ def test_renderer_matches_legacy_with_env_names(tmp_path):
     run_legacy(root)
     bash = (root / "Dockerfile-1").read_text(encoding="utf-8")
     assert python == bash, diff(bash, python)
+    for text in (python, bash):
+        assert "# docker run --rm \\" in text
+        assert "#   env-names:1" in text
+        assert "env-names:1 -p" not in text
 
 
 def test_renderer_matches_legacy_with_pipconf_secret(tmp_path):

@@ -12,7 +12,7 @@ repos:
         entry: shellcheck -S error
         language: system
         types: [shell]
-        exclude: ^(legacy/|dockerfile-generator/|skills/.*/vendor/)
+        exclude: ^(legacy/|skills/.*/vendor/)
 
       - id: pytest-fast
         name: pytest (fast)

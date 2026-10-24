@@ -177,16 +177,18 @@ def cheat_sheet(tag: str, env_names: list[str], secret_names: list[str], secret_
     lines = ["# --- build & run (generated cheat-sheet, safe to delete) ---", build]
     run_envs = "".join(f" -e {name}=..." for name in list(env_names) + list(secret_names))
     if run_envs:
-        lines.append(f"# docker run --rm {tag}:1 \\")
+        lines.append("# docker run --rm \\")
         if client_shape:
-            lines.append(f"# {run_envs}")
+            lines.append(f"# {run_envs} \\")
+            lines.append(f"#   {tag}:1")
         else:
             lines.append(f"# {run_envs} \\")
-            lines.append(f"#   -p {port}:{port}")
+            lines.append(f"#   -p {port}:{port} \\")
+            lines.append(f"#   {tag}:1")
     elif client_shape:
         lines.append(f"# docker run --rm {tag}:1")
     else:
-        lines.append(f"# docker run --rm {tag}:1 -p {port}:{port}")
+        lines.append(f"# docker run --rm -p {port}:{port} {tag}:1")
     return "\n".join(lines) + "\n"
 
 

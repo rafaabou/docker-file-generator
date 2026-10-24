@@ -470,16 +470,18 @@ def _cheat_sheet(options: RenderOptions, env_names: list[str], secret_names: lis
     client_shape = "port" in facts.guessed and "health" in facts.guessed and not options.port and not options.health
     run_envs = "".join(f" -e {name}=..." for name in list(env_names) + list(secret_names))
     if run_envs:
-        lines.append(f"# docker run --rm {tag}:1 \\")
+        lines.append("# docker run --rm \\")
         if client_shape:
-            lines.append(f"# {run_envs}")
+            lines.append(f"# {run_envs} \\")
+            lines.append(f"#   {tag}:1")
         else:
             lines.append(f"# {run_envs} \\")
-            lines.append(f"#   -p {port}:{port}")
+            lines.append(f"#   -p {port}:{port} \\")
+            lines.append(f"#   {tag}:1")
     elif client_shape:
         lines.append(f"# docker run --rm {tag}:1")
     else:
-        lines.append(f"# docker run --rm {tag}:1 -p {port}:{port}")
+        lines.append(f"# docker run --rm -p {port}:{port} {tag}:1")
     return "\n".join(lines) + "\n"
 
 

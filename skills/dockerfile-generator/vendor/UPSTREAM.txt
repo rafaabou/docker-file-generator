@@ -2,11 +2,9 @@ Docker File Generator runtime snapshot
 ======================================
 
 Source:  https://github.com/rafaabou/docker-file-generator
-Commit:  2c0fbaf9bd9dc20883fb1b676e4f42f9cdda05b6
-Short:   2c0fbaf
-Author:  Mohamed Rafaa TOUNEKTI <88215682+rafaabou@users.noreply.github.com>
-Date:    2026-10-22T07:14:14+01:00
-Snapshot: 2026-10-23
+Version: 0.1.0
+Snapshot: 2026-10-24
+Content-SHA256: 7c095261b2d84c7429d6a624d4f8cbf6a0748dbd6decb98bbd941cdd04d58b6e
 
 Included from upstream:
 
@@ -26,16 +24,6 @@ Excluded from the snapshot:
   README.md and other repository documentation
   pyproject.toml (the skill pins dependencies in requirements.txt)
 
-The vendored files are a pinned runtime copy. Do not edit them by hand. To
-refresh, re-copy the same paths from the upstream commit and update this file.
-Keep the skill's original scripts, adapters, references, and tests separate from
-vendor/.
+Local patches: none. Runtime fixes are applied upstream and re-vendored.
 
-LICENSE STATUS
-
-The upstream repository is private and has no separate LICENSE file. The
-copyright holder has authorized distribution of this snapshot under the MIT
-license as part of this package. The MIT grant applies to the snapshot as
-distributed here and does not change the upstream repository's licensing
-status. Keep ../LICENSE and ../NOTICE with any redistribution. See ../NOTICE
-for the full scope.
+License: MIT. See ../../LICENSE and ../../NOTICE.

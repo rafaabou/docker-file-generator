@@ -1812,7 +1812,8 @@ if grep -q "# docker build -t cheatsh:1 -f Dockerfile-1" "$WORK/cheatsh/Dockerfi
   && grep -q -- "--secret id=npmrc" "$WORK/cheatsh/Dockerfile-1" 2>/dev/null \
   && grep -q -- "-e API_URL=" "$WORK/cheatsh/Dockerfile-1" 2>/dev/null \
   && grep -q -- "-e API_TOKEN=" "$WORK/cheatsh/Dockerfile-1" 2>/dev/null \
-  && grep -q "# docker run --rm cheatsh:1" "$WORK/cheatsh/Dockerfile-1" 2>/dev/null; then
+  && grep -qE '^#   cheatsh:1$' "$WORK/cheatsh/Dockerfile-1" 2>/dev/null \
+  && ! grep -q "cheatsh:1 -e" "$WORK/cheatsh/Dockerfile-1" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: build-cheatsheet";
 else FAIL=$((FAIL+1)); echo "FAIL: build-cheatsheet"; fi
 _slow "build-cheatsheet" "$_ts"

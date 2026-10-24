@@ -153,16 +153,10 @@ The Bash renderer the wrapper falls back to:
 ./legacy/create-dockerfile-legacy.sh
 ```
 
-The portable Agent Skill (self-contained; includes a pinned runtime snapshot):
+The portable Agent Skill (self-contained; includes a generated runtime snapshot):
 
 ```text
 ./skills/dockerfile-generator/
-```
-
-The harness mirror (maintained from the root tree; do not edit by hand):
-
-```text
-./dockerfile-generator/
 ```
 
 Use these files for testing the generator:
@@ -171,7 +165,7 @@ Use these files for testing the generator:
 ./all/dockerfile-tests/run-all.sh
 ./all/dockerfile-tests/certify-all.sh
 ./all/dockerfile-tests/golden-corpus.sh
-./all/dockerfile-tests/sync-copies.sh
+./all/dockerfile-tests/sync-skill-vendor.sh
 ./tests/
 ```
 
@@ -181,12 +175,6 @@ Documentation files:
 ./README.md
 ./CHANGES.md
 ./any-repo-any-language.md
-```
-
-Service projects are here:
-
-```text
-./src/
 ```
 
 ## 2. Generate Dockerfiles
@@ -200,8 +188,7 @@ behind `legacy/`.
 
 ### 2a. Bash wrapper (recommended starting point)
 
-Open a terminal and change to the generator checkout (or use the copy of
-`create-dockerfile.sh` that `sync-copies.sh` places in a service project):
+Open a terminal and change to the generator checkout:
 
 ```bash
 cd /path/to/docker-file-generator
@@ -302,7 +289,7 @@ The checkout also includes a portable Agent Skill at
 `skills/dockerfile-generator/`. It works with Claude Code, OpenAI Codex, Cursor,
 GitHub Copilot, Google Antigravity, Devin Desktop, OpenCode, Cline, Kiro, and a
 generic `AGENTS.md` fallback. The package is self-contained: it includes
-`SKILL.md`, an installer, references, a smoke suite, and a pinned `vendor/`
+`SKILL.md`, an installer, references, a smoke suite, and a generated `vendor/`
 snapshot of the generator.
 
 Install the Python runtime once:
@@ -336,14 +323,15 @@ bash skills/dockerfile-generator/scripts/generate.sh \
   --project /path/to/your/project --no-dockerfile-2 --fast
 ```
 
-The skill is also published separately at
-<https://github.com/rafaabou/dockerfile-generator-skill>. See
-`skills/dockerfile-generator/README.md` for the full agent matrix, manual
+See `skills/dockerfile-generator/README.md` for the full agent matrix, manual
 install, and fallback adapters.
 
-The similarly named `dockerfile-generator/` directory is different: it is the
-harness mirror maintained by `all/dockerfile-tests/sync-copies.sh`, not the
-Agent Skill. Edit the root files, then sync to keep the mirror current.
+The skill's `vendor/` directory is generated from the root runtime. Update the
+root files, then run:
+
+```bash
+bash all/dockerfile-tests/sync-skill-vendor.sh --sync
+```
 
 ## 3. Generate Compose
 
@@ -656,10 +644,16 @@ cd <path-to-docker-file-generator>
 python3 -m pytest tests -q
 ```
 
-Agent Skill package smoke suite:
+Agent Skill package verification (syntax + full smoke suite):
 
 ```bash
-bash skills/dockerfile-generator/tests/smoke.sh
+bash skills/dockerfile-generator/scripts/verify.sh
+```
+
+Agent Skill vendor parity:
+
+```bash
+bash all/dockerfile-tests/sync-skill-vendor.sh --check
 ```
 
 Whole-corpus parity against the Bash renderer, files and console output:
