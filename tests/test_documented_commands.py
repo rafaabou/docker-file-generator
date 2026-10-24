@@ -7,6 +7,7 @@ the docs cannot drift away from the CLI.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -58,6 +59,13 @@ def test_docs_mention_every_cli_command():
     for command in ("generate", "validate", "init", "route", "reference", "explain", "config show", "config example"):
         assert command in README, command
         assert command in GUIDE, command
+
+
+def test_readme_reports_current_skill_version():
+    skill = (ROOT / "skills" / "dockerfile-generator" / "SKILL.md").read_text(encoding="utf-8")
+    match = re.search(r'^\s+version: "([^"]+)"', skill, re.MULTILINE)
+    assert match, "SKILL.md metadata.version is missing"
+    assert f"v{match.group(1)}" in README, "README must report the current skill version"
 
 
 def test_readme_route_example(python_project):
