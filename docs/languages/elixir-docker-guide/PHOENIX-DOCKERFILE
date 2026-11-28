@@ -1,0 +1,55 @@
+# PHOENIX Production Dockerfile Template
+# Fill YOUR_* placeholders from detective steps
+# Source proof: mix release convention (ERTS+code, runtime.exs at boot)
+
+# === STAGE 1: BUILD (full toolchain: elixir+OTP+node-if-old-assets) ===
+FROM elixir:1.15-alpine AS builder
+WORKDIR /app
+
+# Detective Steps 1+2: manifests first (cache)
+COPY mix.exs mix.lock ./
+RUN mix local.hex --force && mix local.rebar --force \
+ && mix deps.get --only prod
+
+COPY config ./config
+# Compile deps before app code (layer cache)
+RUN mix deps.compile
+COPY priv ./priv
+COPY lib ./lib
+# Detective Step 8: assets (delete if no assets/ dir)
+COPY assets ./assets 2>/dev/null; RUN mix assets.deploy 2>/dev/null || true
+# Detective Step 4: environment FROZEN at build (RUN, not ENV — cannot change later!)
+RUN MIX_ENV=prod mix release
+
+# === STAGE 2: RUNTIME (erlang-only slim — no elixir toolchain!) ===
+FROM alpine:3.24.1
+RUN apk add --no-cache tini wget libstdc++ openssl ncurses-libs
+WORKDIR /app
+COPY --from=builder /app/_build/prod/rel/YOUR_APP ./
+
+# Release boots NO web server without this (O1 trap!)
+ENV PHX_SERVER=true
+
+# Detective Step 5: YOUR_PORT (Phoenix default 4000)
+EXPOSE 4000
+
+RUN addgroup -S app && adduser -S app -G app \
+ && chown -R app:app /app
+USER app
+
+# Detective Step 6: fast boot — 10s grace is plenty
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -qO- http://localhost:4000/health || exit 1
+
+ENTRYPOINT ["/sbin/tini", "--"]
+
+# Release start (NOT mix!): boots ERTS, runs runtime.exs, then your app
+CMD ["bin/YOUR_APP", "start"]
+
+# === PLACEHOLDERS ===
+# YOUR_APP  = Step 1 app name in mix.exs (release dir name — EXACT!)
+# YOUR_PORT = Step 5 (4000 default — PEN = Serving log line)
+# Detective Step 7: EVERY fetch_env! in runtime.exs = -e flag at run
+# Detective Step 9: migrate pattern — CMD wrapper or release module:
+#   CMD ["bin/YOUR_APP", "eval", "App.Release.migrate && bin/YOUR_APP start"]
+#   (simplest correct: shell wrapper script; keep tini as ENTRYPOINT)

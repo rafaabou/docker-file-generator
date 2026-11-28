@@ -1,0 +1,48 @@
+# NESTJS Production Dockerfile Template
+# Fill YOUR_* placeholders from detective steps
+# Source proof: NestJS dist-build convention (tsc -> dist/main.js)
+
+# === STAGE 1: BUILD (needs devDeps: typescript, @nestjs/cli) ===
+FROM node:20-alpine AS builder
+WORKDIR /app
+ENV NODE_ENV=production
+
+# Install ALL deps first (build needs devDependencies!)
+COPY package*.json ./
+RUN npm ci
+
+COPY . .
+
+# Detective Step 9: TypeScript MUST compile (dist/ never exists otherwise)
+RUN npm run build
+
+# Prune dev dependencies for the runtime copy
+RUN npm prune --omit=dev
+
+# === STAGE 2: RUNTIME ===
+FROM node:20-alpine
+RUN apk add --no-cache tini wget
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/dist ./dist
+
+# Detective Step 5: YOUR_PORT (default NestJS: 3000)
+EXPOSE 3000
+
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
+# Detective Step 6: delete block if no health endpoint
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -qO- http://localhost:3000/health || exit 1
+
+ENTRYPOINT ["/sbin/tini", "--"]
+
+# NestJS compiled entry — always dist/main.js, never src/*.ts
+CMD ["node", "dist/main.js"]
+
+# === PLACEHOLDERS ===
+# YOUR_PORT   = Step 5 (e.g. 3000, 8080)
+# YOUR_HEALTH = Step 6 (e.g. /health) — delete HEALTHCHECK if none
+# NOTE: never COPY src/ to runtime — only dist/ + node_modules travel

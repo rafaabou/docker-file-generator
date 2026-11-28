@@ -1,0 +1,938 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    pdftitle={Python Docker Guide - Production Best Practices},
+    pdfauthor={OpenCode},
+}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{graphicx}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% Colors
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.95}
+\definecolor{dockerblue}{rgb}{0.0,0.4,0.7}
+\definecolor{errorred}{rgb}{0.8,0.0,0.0}
+\definecolor{successgreen}{rgb}{0.0,0.6,0.0}
+\definecolor{warncolor}{rgb}{0.8,0.6,0.0}
+\definecolor{securityred}{rgb}{0.7,0.0,0.0}
+
+% Code listing style
+\lstdefinestyle{dockerfile}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{dockerblue},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2,
+    frame=single,
+    rulecolor=\color{dockerblue},
+}
+
+\lstdefinestyle{shell}{
+    backgroundcolor=\color{black!5},
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{dockerblue},
+    commentstyle=\color{codegreen},
+    stringstyle=\color{codepurple},
+    frame=single,
+    rulecolor=\color{black!30},
+    breaklines=true,
+}
+
+\lstset{style=dockerfile}
+
+% Custom boxes
+\newtcolorbox{dockerbox}[1][]{
+    colback=dockerblue!5,
+    colframe=dockerblue!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{errorbox}[1][]{
+    colback=errorred!5,
+    colframe=errorred!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{successbox}[1][]{
+    colback=successgreen!5,
+    colframe=successgreen!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{warnbox}[1][]{
+    colback=warncolor!5,
+    colframe=warncolor!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{securitybox}[1][]{
+    colback=securityred!5,
+    colframe=securityred!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+% Header/Footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{dockerblue}{\textbf{Python Docker Guide}}}
+\fancyhead[R]{\textcolor{codegray}{Production Best Practices}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% Title formatting
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{dockerblue}}
+  {\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{dockerblue!80}}
+  {\thesubsection}{1em}{}
+\titleformat{\subsubsection}
+  {\normalfont\normalsize\bfseries\color{dockerblue!60}}
+  {\thesubsubsection}{1em}{}
+
+\begin{document}
+
+% === TITLE PAGE ===
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+{\Huge\bfseries\textcolor{dockerblue}{Python Docker Guide}\\[0.5cm]}
+{\LARGE\textcolor{codegray}{Production-Grade Dockerfiles for ANY Python App}\\[0.3cm]}
+{\Large\textcolor{codegray}{FastAPI / Flask / Django}\\[2cm]}
+{\large\textcolor{dockerblue}{From First Principles to Production}\\[0.2cm]}
+{\large\textcolor{dockerblue}{DevSecOps Security Hardening}\\[3cm]}
+\rule{\textwidth}{1pt}\\[0.5cm]
+{\large Created by OpenCode}\\[0.2cm]
+{\large \today}\\[0.5cm]
+\rule{\textwidth}{1pt}
+\vfill
+{\small\textcolor{codegray}{This guide teaches you to create production-grade Dockerfiles\\for ANY Python application, with security best practices.}}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============================================================
+% PART 1: RECONNAISSANCE
+% ============================================================
+\section{RECONNAISSANCE --- 4 Steps for ANY Python Application}
+
+Run these in ANY Python application folder to discover framework, web server, module name, and port.
+
+\subsection{Step 1 --- Application Type (FastAPI / Flask / Django?)}
+
+\begin{lstlisting}[style=shell, caption={Find application type}]
+grep -rn "FastAPI\|Flask\|Django" --include="*.py" . | head -5
+\end{lstlisting}
+
+\begin{itemize}[leftmargin=2cm]
+    \item \texttt{FastAPI(...)} found = application type \textbf{FASTAPI}, web server = \texttt{uvicorn}
+    \item \texttt{Flask(...)} found = application type \textbf{FLASK}, web server = \texttt{gunicorn}
+    \item \texttt{Django} found = application type \textbf{DJANGO}, web server = \texttt{gunicorn}
+    \item NOTHING found = not a Python web application, stop here
+\end{itemize}
+
+\subsection{Step 2 --- Web Server Package (requirements.txt)}
+
+\begin{lstlisting}[style=shell, caption={Find web server in dependency list}]
+grep -n "uvicorn\|gunicorn\|ddtrace\|flask\|fastapi\|django" requirements.txt
+\end{lstlisting}
+
+\begin{itemize}[leftmargin=2cm]
+    \item Confirms web server package exists in dependency list
+    \item \texttt{ddtrace} present = APM tracer available (production keeps, development drops)
+\end{itemize}
+
+\subsection{Step 3 --- Module + Application Object (module:app name)}
+
+\begin{lstlisting}[style=shell, caption={Find module and application object}]
+ls *.py
+grep -n "= FastAPI\|= Flask" *.py
+\end{lstlisting}
+
+\begin{itemize}[leftmargin=2cm]
+    \item Module file name minus \texttt{.py} = first part (\texttt{main.py} $\rightarrow$ \texttt{main})
+    \item Left side of \texttt{=} = second part (\texttt{app = FastAPI} $\rightarrow$ \texttt{app})
+    \item Join with \texttt{:} = \texttt{main:app} (FASTAPI/FLASK)
+    \item Django: \texttt{grep "wsgi\textbar asgi" *.py} $\rightarrow$ \texttt{wsgi:application} or \texttt{asgi:application}
+\end{itemize}
+
+\subsection{Step 4 --- Port Number}
+
+\begin{lstlisting}[style=shell, caption={Find port number}]
+grep -rn "5001\|5000\|8000\|8080\|3000\|PORT" \
+  --include="*.py" --include="*.http" \
+  --include="*.md" --include="Dockerfile" . | head -10
+curl -s localhost:YOUR_PORT/health
+\end{lstlisting}
+
+\begin{itemize}[leftmargin=2cm]
+    \item Port number NEVER lives in \texttt{main.py} for FastAPI/Flask (this is normal!)
+    \item Lives in Dockerfile, test files, README, docker-compose.yml
+    \item If NOTHING found = YOU choose: FastAPI \texttt{8000}, Flask \texttt{5000}, Django \texttt{8000}
+    \item Must use SAME number in: \texttt{EXPOSE} + \texttt{-{}-port} + \texttt{-p} at runtime
+\end{itemize}
+
+\subsection{Production Rules (no reconnaissance needed)}
+
+\begin{warnbox}[Important Rules]
+\begin{itemize}[leftmargin=1cm]
+    \item \texttt{0.0.0.0} = bind all interfaces (Docker ALWAYS, never \texttt{127.0.0.1} in container)
+    \item \texttt{127.0.0.1} = bind localhost only (local PC OK, Docker BROKEN)
+    \item \texttt{EXPOSE} = documentation only, does NOT publish port (port publishing = \texttt{-p} at runtime)
+    \item \texttt{.dockerignore} = minimal image (secrets \texttt{.env} NEVER in image, pass \texttt{-e} at runtime)
+    \item \texttt{tests/} = KEEP in git (test suite memory), OUT of container (test suite runs outside + CI)
+    \item \texttt{-{}-no-cache-dir} = no pip cache in image, minimal size
+    \item \texttt{"[..."}] exec form = direct process, clean signal handling (never string form in production)
+\end{itemize}
+\end{warnbox}
+
+\newpage
+
+% ============================================================
+% PART 2: FASTAPI
+% ============================================================
+\section{FASTAPI Dockerfile Template}
+
+\begin{dockerbox}[Production Dockerfile with Security]
+\begin{lstlisting}[style=dockerfile, caption={FastAPI Production Dockerfile}]
+FROM python:3.12.4-alpine AS builder
+WORKDIR /app
+ARG APP_VERSION=0.1.0
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+FROM python:3.12.4-alpine
+RUN apk add --no-cache tini wget
+WORKDIR /app
+COPY --from=builder /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
+COPY . .
+EXPOSE 5001
+ENV APP_VERSION=$APP_VERSION
+RUN addgroup -S app && adduser -S app -G app
+USER app
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -qO- http://localhost:5001/health || exit 1
+ENTRYPOINT ["/sbin/tini", "--"]
+CMD ["ddtrace-run", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "5001"]
+\end{lstlisting}
+\end{dockerbox}
+
+\begin{itemize}[leftmargin=2cm]
+    \item \texttt{FROM python:3.12.4-alpine AS builder} = pinned builder (pip toolchain stays behind)
+    \item \texttt{FROM python:3.12.4-alpine} = pinned runner stage (tini + wget added)
+    \item \texttt{WORKDIR /app} = application root inside container
+    \item \texttt{ARG APP\_VERSION=0.1.0} = build-time variable
+    \item \texttt{COPY requirements.txt .} = Layer 1: dependencies only (Docker cache)
+    \item \texttt{RUN pip install -{}-no-cache-dir} = install + no cache bloat
+    \item \texttt{COPY . .} = Layer 2: source code (cached after deps)
+    \item \texttt{EXPOSE 5001} = port documentation (must match \texttt{-{}-port})
+    \item \texttt{ENV APP\_VERSION=\$APP\_VERSION} = runtime variable (version in \texttt{/health})
+    \item \texttt{RUN addgroup/adduser + USER app} = non-root security
+    \item \texttt{HEALTHCHECK} = container self-diagnosis (K8s liveness probe)
+    \item \texttt{ENTRYPOINT ["/sbin/tini", "-{}-"]} = polite stops (reaps + forwards signals)
+    \item \texttt{CMD} = application server + APM tracer, exec form
+\end{itemize}
+
+\subsection{Fill from Reconnaissance}
+
+\begin{center}
+\begin{tabular}{|l|l|}
+\hline
+\textbf{Placeholder} & \textbf{Source} \\
+\hline
+\texttt{YOUR\_PORT} & Step 4 (default: 5001) \\
+\hline
+\texttt{YOUR\_FILE:app} & Step 3 (default: main:app) \\
+\hline
+\end{tabular}
+\end{center}
+
+\newpage
+
+% ============================================================
+% PART 3: FLASK
+% ============================================================
+\section{FLASK Dockerfile Template}
+
+\begin{dockerbox}[Production Dockerfile with Security]
+\begin{lstlisting}[style=dockerfile, caption={Flask Production Dockerfile}]
+FROM python:3.12.4-alpine AS builder
+WORKDIR /app
+ARG APP_VERSION=1.0.0
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+FROM python:3.12.4-alpine
+RUN apk add --no-cache tini wget
+WORKDIR /app
+COPY --from=builder /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
+COPY . .
+EXPOSE 5000
+ENV APP_VERSION=$APP_VERSION
+RUN addgroup -S app && adduser -S app -G app
+USER app
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -qO- http://localhost:5000/health || exit 1
+ENTRYPOINT ["/sbin/tini", "--"]
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", \
+     "--workers", "4", "--timeout", "120", \
+     "--preload", "app:app"]
+\end{lstlisting}
+\end{dockerbox}
+
+\subsection{Key Differences from FastAPI}
+
+\begin{center}
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Feature} & \textbf{FastAPI} & \textbf{Flask} \\
+\hline
+Web Server & \texttt{uvicorn} & \texttt{gunicorn} \\
+\hline
+CMD style & \texttt{-{}-host} + \texttt{-{}-port} & \texttt{-{}-bind 0.0.0.0:5000} \\
+\hline
+Workers & Single OK (async) & Needs \texttt{-{}-workers 4} (sync) \\
+\hline
+Preload & N/A & \texttt{-{}-preload} (share memory) \\
+\hline
+Collectstatic & No & No \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{Fill from Reconnaissance}
+
+\begin{center}
+\begin{tabular}{|l|l|}
+\hline
+\textbf{Placeholder} & \textbf{Source} \\
+\hline
+\texttt{YOUR\_PORT} & Step 4 (default: 5000) \\
+\hline
+\texttt{YOUR\_FILE:app} & Step 3 (e.g. app:app) \\
+\hline
+\texttt{-{}-workers} & CPU $\times$ 2 + 1 (4 for 2 CPU) \\
+\hline
+\end{tabular}
+\end{center}
+
+\newpage
+
+% ============================================================
+% PART 4: DJANGO
+% ============================================================
+\section{DJANGO Dockerfile Template}
+
+\begin{dockerbox}[Production Dockerfile with Security]
+\begin{lstlisting}[style=dockerfile, caption={Django Production Dockerfile}]
+FROM python:3.12.4-alpine AS builder
+WORKDIR /app
+ARG APP_VERSION=1.0.0
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+FROM python:3.12.4-alpine
+RUN apk add --no-cache tini wget
+WORKDIR /app
+COPY --from=builder /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
+COPY . .
+RUN python manage.py collectstatic --noinput
+EXPOSE 8000
+ENV APP_VERSION=$APP_VERSION
+RUN addgroup -S app && adduser -S app -G app
+USER app
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -qO- http://localhost:8000/health || exit 1
+ENTRYPOINT ["/sbin/tini", "--"]
+CMD ["gunicorn", "--bind", "0.0.0.0:8000", \
+     "--workers", "4", "--timeout", "120", \
+     "project.wsgi:application"]
+\end{lstlisting}
+\end{dockerbox}
+
+\subsection{Key Differences from FastAPI/Flask}
+
+\begin{center}
+\begin{tabular}{|l|l|l|l|}
+\hline
+\textbf{Feature} & \textbf{FastAPI} & \textbf{Flask} & \textbf{Django} \\
+\hline
+Web Server & \texttt{uvicorn} & \texttt{gunicorn} & \texttt{gunicorn} \\
+\hline
+CMD & \texttt{file:app} & \texttt{file:app} & \texttt{wsgi:application} \\
+\hline
+Collectstatic & No & No & YES \\
+\hline
+Migrate & No & No & Optional \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{Django Extras}
+
+\begin{itemize}[leftmargin=2cm]
+    \item \texttt{collectstatic}: compiles CSS/JS/images into STATIC\_ROOT for nginx
+    \item \texttt{migrate}: creates DB tables on first run (optional, some teams do manually)
+    \item \texttt{createsuperuser}: creates admin user (optional, done manually or via env)
+\end{itemize}
+
+\subsection{Fill from Reconnaissance}
+
+\begin{center}
+\begin{tabular}{|l|l|}
+\hline
+\textbf{Placeholder} & \textbf{Source} \\
+\hline
+\texttt{YOUR\_PORT} & Step 4 (default: 8000) \\
+\hline
+\texttt{project.wsgi} & Step 3 grep ``wsgi'' \\
+\hline
+\texttt{-{}-workers} & CPU $\times$ 2 + 1 (4 for 2 CPU) \\
+\hline
+\end{tabular}
+\end{center}
+
+\newpage
+
+% ============================================================
+% PART 5: DOCKERIGNORE
+% ============================================================
+\section{DOCKERIGNORE Template (ALL Python Applications)}
+
+\begin{dockerbox}[.dockerignore --- Copy to your Python application folder]
+\begin{lstlisting}[style=dockerfile, caption={Minimal Image + Secure Secrets}]
+# Artifacts to Exclude (never in container)
+.git
+.venv
+venv
+env/
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.coverage
+htmlcov/
+coverage.xml
+*.log
+
+# Secrets (NEVER bake into image, pass -e at runtime)
+.env
+.env.*
+environment.sh
+
+# Unnecessary Files (application server does not read)
+README.md
+README.rst
+CHANGELOG.md
+LICENSE
+tests/
+test-ai-service.http
+*.test.py
+Dockerfile
+.dockerignore
+.gitignore
+.gitlab-ci.yml
+.github/
+.vscode/
+.idea/
+*.md
+
+# Build Artifacts
+dist/
+build/
+*.egg-info/
+*.egg
+target/
+\end{lstlisting}
+\end{dockerbox}
+
+\begin{warnbox}[Why Each Section]
+\begin{itemize}[leftmargin=1cm]
+    \item \texttt{.env} = SECRETS (pass \texttt{-e} at runtime, never bake)
+    \item \texttt{tests/} = test suite runs OUTSIDE on host (\texttt{pytest tests -q})
+    \item \texttt{README.md} = application server does not read it
+    \item \texttt{Dockerfile} = build recipe, not runtime file
+    \item Keep \texttt{.env.example} IN (template, no secrets, useful docs)
+\end{itemize}
+\end{warnbox}
+
+\newpage
+
+% ============================================================
+% PART 6: VERIFY CHECKLIST
+% ============================================================
+\section{VERIFY CHECKLIST --- 12 Steps (Production-Grade)}
+
+After building YOUR Dockerfile, run each step 1 by 1. If ANY step fails, fix before moving to next.
+
+\subsection{Step 1 --- BUILD}
+
+\begin{lstlisting}[style=shell]
+docker build -t my-app:1 .
+\end{lstlisting}
+
+\begin{successbox}[EXPECT]
+Green, no errors
+\end{successbox}
+
+\begin{errorbox}[ERRORS]
+\begin{itemize}
+    \item ``no such file'' $\rightarrow$ forgot dot at end
+    \item ``no requirements.txt'' $\rightarrow$ wrong folder, \texttt{cd} to app folder first
+\end{itemize}
+\end{errorbox}
+
+\subsection{Step 2 --- RUN}
+
+\begin{lstlisting}[style=shell]
+docker run -d -p 5001:5001 --name my-app my-app:1
+\end{lstlisting}
+
+\begin{successbox}[EXPECT]
+Container starts, no crash
+\end{successbox}
+
+\begin{errorbox}[ERRORS]
+``port already in use'' $\rightarrow$ another container uses same port: \texttt{docker stop my-app}
+\end{errorbox}
+
+\subsection{Step 3 --- HEALTH}
+
+\begin{lstlisting}[style=shell]
+curl -s localhost:5001/health
+\end{lstlisting}
+
+\begin{successbox}[EXPECT]
+\texttt{\{"status":"ok", "version":"...", "capabilities":[...]\}}
+\end{successbox}
+
+\begin{errorbox}[ERRORS]
+\begin{itemize}
+    \item ``connection refused'' $\rightarrow$ wrong port, check \texttt{-p} matches \texttt{EXPOSE}
+    \item ``main not found'' $\rightarrow$ \texttt{COPY . .} missed source file
+\end{itemize}
+\end{errorbox}
+
+\subsection{Step 4 --- TESTS OUTSIDE}
+
+\begin{lstlisting}[style=shell]
+pytest tests -q
+\end{lstlisting}
+
+\begin{successbox}[EXPECT]
+ALL TESTS OK (e.g. ``19 passed'')
+\end{successbox}
+
+\begin{warnbox}[WHY]
+Confirms test suite runs outside container = minimal image correct
+\end{warnbox}
+
+\subsection{Step 5 --- PROOF MINIMAL}
+
+\begin{lstlisting}[style=shell]
+docker run --rm my-app:1 ls -a /app
+\end{lstlisting}
+
+\begin{successbox}[EXPECT]
+\texttt{main.py}, \texttt{routers/}, \texttt{requirements.txt}, \texttt{.env.example} only
+\end{successbox}
+
+\begin{errorbox}[ERRORS]
+\begin{itemize}
+    \item \texttt{README.md}, \texttt{tests/}, \texttt{Dockerfile} visible $\rightarrow$ \texttt{.dockerignore} missing
+    \item \texttt{.env} visible $\rightarrow$ SECRETS EXPOSED! Fix \texttt{.dockerignore} immediately
+\end{itemize}
+\end{errorbox}
+
+\subsection{Step 6 --- LAYERS}
+
+\begin{lstlisting}[style=shell]
+docker history my-app:1
+\end{lstlisting}
+
+\begin{successbox}[EXPECT]
+Layers visible, dependencies installed before source code
+\end{successbox}
+
+\subsection{Step 7 --- NON-ROOT CHECK}
+
+\begin{lstlisting}[style=shell]
+docker exec my-app id
+\end{lstlisting}
+
+\begin{successbox}[EXPECT]
+\texttt{uid=1000(app)} or similar non-root user
+\end{successbox}
+
+\begin{errorbox}[ERRORS]
+\texttt{uid=0(root)} $\rightarrow$ missing \texttt{USER} directive (security risk)
+\end{errorbox}
+
+\subsection{Step 8 --- READ-ONLY CHECK}
+
+\begin{lstlisting}[style=shell]
+docker inspect my-app:1 | grep -i "readonly"
+\end{lstlisting}
+
+\begin{successbox}[EXPECT]
+true (if \texttt{-{}-read-only} was used at runtime)
+\end{successbox}
+
+\subsection{Step 9 --- VULNERABILITY SCAN}
+
+\begin{lstlisting}[style=shell]
+trivy image my-app:1
+\end{lstlisting}
+
+\begin{successbox}[EXPECT]
+0 HIGH/CRITICAL vulnerabilities
+\end{successbox}
+
+\subsection{Step 10 --- NETWORK + VOLUME CHECK}
+
+\begin{lstlisting}[style=shell]
+docker inspect my-app:1 | grep -A 5 "Networks"
+docker inspect my-app:1 | grep -A 5 "Mounts"
+\end{lstlisting}
+
+\begin{successbox}[EXPECT]
+Default bridge, no bind mounts (stateless)
+\end{successbox}
+
+\subsection{Step 11 --- LOGS}
+
+\begin{lstlisting}[style=shell]
+docker logs my-app:1
+\end{lstlisting}
+
+\begin{successbox}[EXPECT]
+uvicorn/gunicorn started message, no errors
+\end{successbox}
+
+\subsection{Step 12 --- CLEAN}
+
+\begin{lstlisting}[style=shell]
+docker stop my-app && docker rm my-app
+\end{lstlisting}
+
+\begin{successbox}[TIP]
+Use \texttt{-{}-rm} flag for automatic cleanup: \texttt{docker run -{}-rm ...}
+\end{successbox}
+
+\newpage
+
+% ============================================================
+% PART 7: ERROR CATALOG
+% ============================================================
+\section{ERROR CATALOG --- Common Errors + Fixes}
+
+\subsection{BUILD ERRORS (docker build)}
+
+\begin{errorbox}["no such file: Dockerfile"]
+\textbf{FIX:} Wrong directory. \texttt{cd} to application folder first.\\
+\textbf{PROOF:} \texttt{ls} should show Dockerfile + main.py + requirements.txt
+\end{errorbox}
+
+\begin{errorbox}["no requirements.txt"]
+\textbf{FIX:} \texttt{COPY requirements.txt .} has wrong path, verify file exists.\\
+\textbf{PROOF:} \texttt{ls requirements.txt} in application folder
+\end{errorbox}
+
+\begin{errorbox}["COPY failed: file not found"]
+\textbf{FIX:} File names wrong or directory missing (case-sensitive on Linux).\\
+\textbf{PROOF:} \texttt{ls -la} to see exact names
+\end{errorbox}
+
+\begin{errorbox}["No module named fastapi/flask"]
+\textbf{FIX:} requirements.txt missing that package OR \texttt{RUN pip install} line incorrect.\\
+\textbf{PROOF:} \texttt{grep -n "fastapi" requirements.txt} (must exist)
+\end{errorbox}
+
+\subsection{RUNTIME ERRORS (docker run / curl)}
+
+\begin{errorbox}["connection refused" on curl]
+\textbf{FIX 1:} Wrong port, check \texttt{-p} matches \texttt{EXPOSE} + \texttt{CMD -{}-port}\\
+\textbf{FIX 2:} Container crashed: \texttt{docker logs my-app}\\
+\textbf{FIX 3:} \texttt{127.0.0.1} binding, use \texttt{0.0.0.0} in CMD
+\end{errorbox}
+
+\begin{errorbox}["main:app not found"]
+\textbf{FIX 1:} \texttt{COPY . .} missed source file (forgot second COPY layer)\\
+\textbf{FIX 2:} Wrong \texttt{file:app} name (\texttt{ls *.py} + \texttt{grep "= FastAPI"})\\
+\textbf{FIX 3:} WORKDIR wrong, files not on \texttt{/app}
+\end{errorbox}
+
+\begin{errorbox}["address already in use"]
+\textbf{FIX:} Another container uses same port. Stop: \texttt{docker stop OLD-NAME}\\
+\textbf{PROOF:} \texttt{docker ps} shows old container on same port
+\end{errorbox}
+
+\begin{errorbox}["No module named uvicorn" inside container]
+\textbf{FIX:} requirements.txt missing uvicorn OR \texttt{RUN pip install} line incorrect.\\
+\textbf{PROOF:} \texttt{grep -n "uvicorn" requirements.txt} (must exist)
+\end{errorbox}
+
+\begin{errorbox}[curl returns empty or 404]
+\textbf{FIX:} Application started but \texttt{/health} endpoint missing.\\
+\textbf{FIX:} Application crashed mid-start: \texttt{docker logs my-app}
+\end{errorbox}
+
+\subsection{SECURITY ERRORS}
+
+\begin{errorbox}[.env leaked in container]
+\textbf{FIX:} Add \texttt{.env} to \texttt{.dockerignore}\\
+\textbf{URGENT:} Rotate keys immediately if ever committed to version control
+\end{errorbox}
+
+\subsection{CACHE ERRORS}
+
+\begin{errorbox}[Rebuilds install pip every time]
+\textbf{FIX:} COPY order incorrect (dependencies must be BEFORE source code)\\
+\textbf{RULE:} \texttt{COPY requirements.txt .} $\rightarrow$ \texttt{RUN pip install} $\rightarrow$ \texttt{COPY . .} (Docker layer cache)
+\end{errorbox}
+
+\newpage
+
+% ============================================================
+% PART 8: SECURITY BEST PRACTICES
+% ============================================================
+\section{SECURITY BEST PRACTICES --- DevSecOps Production Hardening}
+
+\subsection{8.1 Non-Root User (CRITICAL)}
+
+\begin{securitybox}[Never run containers as root]
+Add to EVERY Dockerfile:
+\begin{lstlisting}[style=dockerfile]
+RUN addgroup -S app && adduser -S app -G app
+USER app
+\end{lstlisting}
+\begin{itemize}[leftmargin=1cm]
+    \item Before CMD, after source code copy
+    \item Files copied before USER are owned by root (use \texttt{COPY -{}-chown app:app} if needed)
+    \item Verify: \texttt{docker exec my-app id} $\rightarrow$ must show \texttt{uid=1000(app)}
+\end{itemize}
+\end{securitybox}
+
+\subsection{8.2 HEALTHCHECK Instruction}
+
+Container self-diagnosis for orchestrators (K8s liveness/readiness probes):
+
+\begin{lstlisting}[style=dockerfile]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -qO- http://localhost:PORT/health || exit 1
+\end{lstlisting}
+
+\begin{itemize}[leftmargin=2cm]
+    \item \texttt{-{}-interval=30s} = check every 30 seconds
+    \item \texttt{-{}-timeout=5s} = fail if no response in 5 seconds
+    \item \texttt{-{}-start-period=10s} = grace period for startup
+    \item \texttt{-{}-retries=3} = mark unhealthy after 3 consecutive failures
+    \item Requires \texttt{/health} endpoint in application
+\end{itemize}
+
+\subsection{8.3 Read-Only Filesystem}
+
+\begin{lstlisting}[style=shell]
+docker run --read-only --tmpfs /tmp:rw,noexec,nosuid --tmpfs /var/run my-app:1
+\end{lstlisting}
+
+\begin{itemize}[leftmargin=2cm]
+    \item \texttt{-{}-read-only} = container filesystem is immutable
+    \item \texttt{-{}-tmpfs /tmp} = writable tmpfs for temporary files (no persistence)
+    \item Application must write logs to stdout/stderr, not files
+\end{itemize}
+
+\subsection{8.4 Drop Capabilities}
+
+\begin{lstlisting}[style=shell]
+docker run --cap-drop ALL --cap-add NET_BIND_SERVICE \
+  --security-opt no-new-privileges my-app:1
+\end{lstlisting}
+
+\begin{itemize}[leftmargin=2cm]
+    \item \texttt{-{}-cap-drop ALL} = remove all capabilities, add back only needed
+    \item \texttt{-{}-cap-add NET\_BIND\_SERVICE} = only if binding to ports $<$ 1024
+    \item \texttt{-{}-security-opt no-new-privileges} = prevent privilege escalation
+\end{itemize}
+
+\subsection{8.5 Image Vulnerability Scanning}
+
+\begin{lstlisting}[style=shell]
+# Trivy (recommended, free, fast)
+trivy image my-app:1
+
+# Docker Scout (built into Docker Desktop)
+docker scout cves my-app:1
+
+# Grype (alternative)
+grype my-app:1
+\end{lstlisting}
+
+\begin{itemize}[leftmargin=2cm]
+    \item CI/CD gate: fail pipeline if HIGH/CRITICAL CVEs found
+    \item Scan base image + dependencies + application code
+    \item Regular rescan (new CVEs discovered daily)
+\end{itemize}
+
+\subsection{8.6 Multi-Stage Builds (Advanced)}
+
+\begin{lstlisting}[style=dockerfile, caption={Multi-Stage Build Example}]
+# Stage 1: Build
+FROM python:3.12.4-alpine AS builder
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+RUN python -m py_compile main.py
+
+# Stage 2: Runtime (minimal)
+FROM python:3.12.4-alpine
+WORKDIR /app
+COPY --from=builder /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
+COPY --from=builder /app/main.py .
+COPY --from=builder /app/routers ./routers
+RUN addgroup -S app && adduser -S app -G app
+USER app
+EXPOSE 5001
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "5001"]
+\end{lstlisting}
+
+\begin{itemize}[leftmargin=2cm]
+    \item Stage 1: full Python + pip + source code (build tools)
+    \item Stage 2: minimal Python + installed packages + compiled code only
+    \item Result: 60-80\% smaller image, no build tools in production
+\end{itemize}
+
+\subsection{8.7 Secrets Management}
+
+\begin{securitybox}[NEVER bake secrets into images]
+\begin{lstlisting}[style=shell]
+# WRONG (secrets in image)
+ENV GEMINI_API_KEY=sk-abc123
+
+# CORRECT (secrets at runtime)
+docker run -e GEMINI_API_KEY=sk-abc123 my-app:1
+
+# PRODUCTION (external secrets)
+# Docker Secrets (Swarm)
+# Kubernetes Secrets + Vault
+# AWS Secrets Manager / GCP Secret Manager
+\end{lstlisting}
+\end{securitybox}
+
+\subsection{8.8 Security Verification Checklist}
+
+\begin{lstlisting}[style=shell]
+# 1. Non-root user
+docker exec my-app id
+# EXPECT: uid=1000(app)
+
+# 2. No capabilities
+docker inspect my-app:1 | grep CapDrop
+# EXPECT: ALL
+
+# 3. Read-only filesystem
+docker inspect my-app:1 | grep ReadOnly
+# EXPECT: true
+
+# 4. No secrets in image
+docker run --rm my-app:1 env | grep -i "key\|secret\|token"
+# EXPECT: empty (no secrets visible)
+
+# 5. Vulnerability scan
+trivy image my-app:1
+# EXPECT: 0 HIGH/CRITICAL
+
+# 6. No new privileges
+docker inspect my-app:1 | grep SecurityOpt
+# EXPECT: no-new-privileges:true
+\end{lstlisting}
+
+\newpage
+
+% ============================================================
+% QUICK REFERENCE
+% ============================================================
+\section{QUICK REFERENCE --- All 3 Frameworks}
+
+\begin{center}
+\begin{tabular}{|l|l|l|l|}
+\hline
+\textbf{Feature} & \textbf{FastAPI} & \textbf{Flask} & \textbf{Django} \\
+\hline
+\hline
+Base Image & \texttt{python:3.12.4-alpine} & \texttt{python:3.12.4-alpine} & \texttt{python:3.12.4-alpine} \\
+\hline
+Application & \texttt{main.py + app = FastAPI()} & \texttt{app.py + app = Flask(\_\_name\_\_)} & \texttt{manage.py + wsgi.py} \\
+\hline
+Web Server & \texttt{uvicorn} (async) & \texttt{gunicorn} (sync) & \texttt{gunicorn} (sync) \\
+\hline
+Dependencies & \texttt{requirements.txt} & \texttt{requirements.txt} & \texttt{requirements.txt} \\
+\hline
+Port & \texttt{5001} or \texttt{8000} & \texttt{5000} & \texttt{8000} \\
+\hline
+CMD & \texttt{uvicorn file:app} & \texttt{gunicorn file:app} & \texttt{gunicorn wsgi:application} \\
+\hline
+Host Binding & \texttt{0.0.0.0} always & Same & Same \\
+\hline
+Extra & None & None & \texttt{collectstatic} \\
+\hline
+Ignore & Same template & Same & Same \\
+\hline
+Tests & \texttt{pytest tests -q} outside & Same & Same \\
+\hline
+Security & USER app + HEALTHCHECK & Same & Same \\
+\hline
+\end{tabular}
+\end{center}
+
+\vfill
+
+\begin{center}
+\textcolor{dockerblue}{\textbf{Reconnaissance First, Then Build, Then Verify!}}\\[0.3cm]
+\textcolor{codegray}{\textit{Production-Grade Always. From First Principles. Professional Hardening.}}
+\end{center}
+
+\end{document}

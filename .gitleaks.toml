@@ -1,0 +1,4 @@
+title = "docker-file-generator"
+
+[extend]
+useDefault = true

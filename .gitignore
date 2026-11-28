@@ -1,0 +1,57 @@
+# Python caches
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Packaging output
+build/
+dist/
+*.egg-info/
+
+# OpenWolf local state
+.wolf/
+
+# PDF / LaTeX build scratch (PDFs are kept as deliverables)
+.pdf-build/
+*.aux
+*.fls
+*.fdb_latexmk
+*.log
+*.out
+*.toc
+*.synctex.gz
+
+# Python test / coverage output
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Generated artifacts / backups
+*.pre-refresh
+*.precheck
+*.predry
+
+# Harness lock file (recreated by flock)
+tests/bash/.run-all.lock
+
+# Personal audio notes
+*.aac
+
+# Secrets and local state (never commit)
+.env
+.env.*
+!.env.example
+.npmrc
+.pypirc
+.netrc
+auth.json
+*.pem
+*.key
+
+# Node modules anywhere (paranoia)
+node_modules/

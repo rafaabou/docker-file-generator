@@ -1,0 +1,37 @@
+dockerfile-generator skill
+Copyright (c) 2026 Mohamed Rafaa TOUNEKTI
+
+LICENSE SCOPE
+
+The MIT license in LICENSE covers this entire package, including the original
+skill packaging and the generated runtime snapshot described below.
+
+  SKILL.md
+  README.md
+  Makefile
+  scripts/
+  adapters/
+  references/
+  tests/
+  LICENSE
+  NOTICE
+  requirements.txt
+  vendor/
+
+VENDORED RUNTIME
+
+The directory vendor/ is a generated snapshot of:
+
+  https://github.com/rafaabou/docker-file-generator
+
+It is produced by `tests/bash/sync-skill-vendor.sh` in the upstream
+repository. The upstream project is MIT licensed; see LICENSE.
+
+Keep LICENSE and this NOTICE with any redistribution of the vendored snapshot.
+
+Vendor provenance and refresh instructions are in vendor/UPSTREAM.txt.
+
+THIRD-PARTY DEPENDENCIES
+
+Click, PyYAML, and Jinja2 are not vendored. They are installed from
+requirements.txt and remain under their own licenses.

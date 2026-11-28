@@ -1,0 +1,117 @@
+{
+  "generator": {
+    "name": "docker-file-generator",
+    "version": "0.1.0"
+  },
+  "options": [
+    {
+      "affects": [
+        "compose.yaml"
+      ],
+      "condition": "global config value from defaults.yaml",
+      "explanation": "Cassandra backing service image.",
+      "key": "backing_services.cassandra.image",
+      "redacted": false,
+      "result": "backing_services.cassandra.image affects compose.yaml",
+      "source": "global config",
+      "source_line": 312,
+      "source_path": "config/defaults.yaml",
+      "type": "image",
+      "value": "cassandra:4.1"
+    },
+    {
+      "affects": [
+        "compose.yaml ports"
+      ],
+      "condition": "global config value from defaults.yaml",
+      "explanation": "Host address used for published application ports.",
+      "key": "defaults.compose_bind",
+      "redacted": false,
+      "result": "defaults.compose_bind affects compose.yaml ports",
+      "source": "global config",
+      "source_line": 27,
+      "source_path": "config/defaults.yaml",
+      "type": "enum",
+      "value": "127.0.0.1"
+    },
+    {
+      "affects": [
+        "Dockerfile"
+      ],
+      "condition": "global config value from defaults.yaml",
+      "explanation": "Allowlisted extra COPY instructions.",
+      "key": "escape_hatches.copy",
+      "redacted": false,
+      "result": "escape_hatches.copy affects Dockerfile",
+      "source": "global config",
+      "source_line": 114,
+      "source_path": "config/defaults.yaml",
+      "type": "multiline",
+      "value": ""
+    },
+    {
+      "affects": [
+        "CMD"
+      ],
+      "condition": "global config value from defaults.yaml",
+      "explanation": "Explicit Fastify start command.",
+      "key": "frameworks.fastify.start",
+      "redacted": false,
+      "result": "frameworks.fastify.start affects CMD",
+      "source": "global config",
+      "source_line": 219,
+      "source_path": "config/defaults.yaml",
+      "type": "command",
+      "value": "npm start"
+    },
+    {
+      "affects": [
+        "FROM"
+      ],
+      "condition": "global config value from defaults.yaml",
+      "explanation": "Alpine base image version.",
+      "key": "images.alpine",
+      "redacted": false,
+      "result": "images.alpine affects FROM",
+      "source": "global config",
+      "source_line": 33,
+      "source_path": "config/defaults.yaml",
+      "type": "image_version",
+      "value": "3.24.1"
+    },
+    {
+      "affects": [
+        "EXPOSE"
+      ],
+      "condition": "global config value from defaults.yaml",
+      "explanation": "Fallback Clojure application port.",
+      "key": "languages.clojure.default_port",
+      "redacted": false,
+      "result": "languages.clojure.default_port affects EXPOSE",
+      "source": "global config",
+      "source_line": 202,
+      "source_path": "config/defaults.yaml",
+      "type": "integer",
+      "value": 9000
+    },
+    {
+      "affects": [
+        "Dockerfile-2"
+      ],
+      "condition": "global config value from defaults.yaml",
+      "explanation": "Optional Dockerfile-2 checksum URL template.",
+      "key": "release_assets.asset_sha_url",
+      "redacted": false,
+      "result": "release_assets.asset_sha_url affects Dockerfile-2",
+      "source": "global config",
+      "source_line": 131,
+      "source_path": "config/defaults.yaml",
+      "type": "url",
+      "value": ""
+    }
+  ],
+  "schema": {
+    "version": 1
+  },
+  "warnings": []
+}

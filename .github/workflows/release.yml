@@ -1,0 +1,51 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip uv
+          uv sync --locked --extra dev
+
+      - name: Run tests
+        run: uv run --no-sync python -m pytest tests -q
+
+      - name: Check generated snapshots
+        run: |
+          uv run --no-sync bash tests/bash/sync-skill-vendor.sh --check
+          uv run --no-sync bash skills/dockerfile-generator/scripts/verify.sh
+
+      - name: Verify tag matches package version
+        run: |
+          version="$(uv run --no-sync python -c 'from docker_file_generator import __version__; print(__version__)')"
+          test "${GITHUB_REF_NAME#v}" = "$version"
+
+      - name: Build distributions
+        run: |
+          uv run --no-sync python -m build
+          uv run --with twine twine check dist/*
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: dist/*
+          generate_release_notes: true

@@ -1,0 +1,29 @@
+Docker File Generator runtime snapshot
+======================================
+
+Source:  https://github.com/rafaabou/docker-file-generator
+Version: 0.1.0
+Snapshot: 2026-11-28
+Content-SHA256: 63d09aa1e8011d563486863e8b421fc2265cac92d585be0ddd62ce759e4ca84c
+
+Included from upstream:
+
+  create-dockerfile.sh
+  docker_file_generator/           (runtime package, no tests)
+  bash-renderer/create-dockerfile-legacy.sh
+  config/defaults.yaml
+
+Excluded from the snapshot:
+
+  tests/
+  tests/bash/
+  .github/
+  .git/
+  __pycache__/ and *.pyc
+  docs/ and USER-GUIDE.pdf
+  README.md and other repository documentation
+  pyproject.toml (the skill pins dependencies in requirements.txt)
+
+Local patches: none. Runtime fixes are applied upstream and re-vendored.
+
+License: MIT. See ../../LICENSE and ../../NOTICE.

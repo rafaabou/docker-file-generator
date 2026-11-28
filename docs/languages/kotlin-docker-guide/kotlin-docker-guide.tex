@@ -1,0 +1,353 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    pdftitle={Kotlin Docker Guide},
+    pdfauthor={OpenCode},
+}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{graphicx}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% Colors
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.95}
+\definecolor{goblue}{rgb}{0.0,0.4,0.7}
+\definecolor{errorred}{rgb}{0.8,0.0,0.0}
+\definecolor{successgreen}{rgb}{0.0,0.6,0.0}
+\definecolor{warncolor}{rgb}{0.8,0.6,0.0}
+\definecolor{securityred}{rgb}{0.7,0.0,0.0}
+
+% Code listing style
+\lstdefinestyle{dockerfile}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{goblue},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2,
+    frame=single,
+    rulecolor=\color{goblue},
+}
+
+\lstdefinestyle{shell}{
+    backgroundcolor=\color{black!5},
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{goblue},
+    commentstyle=\color{codegreen},
+    stringstyle=\color{codepurple},
+    frame=single,
+    rulecolor=\color{black!30},
+    breaklines=true,
+}
+
+\lstset{style=dockerfile}
+
+% Custom boxes
+\newtcolorbox{dockerbox}[1][]{
+    colback=goblue!5,
+    colframe=goblue!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{errorbox}[1][]{
+    colback=errorred!5,
+    colframe=errorred!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{successbox}[1][]{
+    colback=successgreen!5,
+    colframe=successgreen!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{warnbox}[1][]{
+    colback=warncolor!5,
+    colframe=warncolor!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{securitybox}[1][]{
+    colback=securityred!5,
+    colframe=securityred!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+% Header/Footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{goblue}{\textbf{Go Docker Guide}}}
+\fancyhead[R]{\textcolor{codegray}{Production Best Practices}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% Title formatting
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{goblue}}
+  {\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{goblue!80}}
+  {\thesubsection}{1em}{}
+\titleformat{\subsubsection}
+  {\normalfont\normalsize\bfseries\color{goblue!60}}
+  {\thesubsubsection}{1em}{}
+
+\begin{document}
+
+% === TITLE PAGE ===
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+{\Huge\bfseries\textcolor{goblue}{Kotlin Docker Guide}\\[0.5cm]}
+{\LARGE\textcolor{codegray}{Production-Grade Dockerfiles for ANY Kotlin App}\\[0.3cm]}
+{\Large\textcolor{codegray}{From First Principles to Production}\\[2cm]}
+\rule{\textwidth}{1pt}\\[0.5cm]
+{\large Created by OpenCode}\\[0.2cm]
+{\large \today}\\[0.5cm]
+\rule{\textwidth}{1pt}
+\vfill
+{\small\textcolor{codegray}{Reconnaissance First, Then Build, Then Verify.}}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============================================================
+% PART 1: RECONNAISSANCE
+% ============================================================
+\section{KOTLIN DOCKER DETECTIVE --- 10 Steps (JVM family: read JAVA guide first)}
+Kotlin compiles to JVM bytecode --- 80\% of this guide IS the java guide\\
+(builder->jar->temurin JRE). Below: only the Kotlin differences.\\
+\subsection{Step 1 --- Build file (Gradle, almost always)}
+\begin{lstlisting}[style=shell]
+ls build.gradle.kts build.gradle pom.xml 2>/dev/null
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item \texttt{.kts} (Kotlin script) is the norm; \texttt{pom.xml} possible (kotlin-maven-plugin).
+    \item Same wrapper rule: \texttt{gradlew} present -> use it.
+\end{itemize}
+\subsection{Step 2 --- Kotlin + JVM versions}
+\begin{lstlisting}[style=shell]
+grep -E "kotlin\(|jvmTarget|sourceCompatibility|languageVersion" build.gradle.kts build.gradle pom.xml 2>/dev/null | head -5
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item \texttt{jvmTarget = "17"} -> runner temurin-17 JRE (same as Java Step 2).
+\end{itemize}
+\subsection{Step 3 --- Fat jar task (THE Kotlin question)}
+\begin{lstlisting}[style=shell]
+grep -E "shadowJar|bootJar|application" build.gradle.kts build.gradle 2>/dev/null | head -5
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item \texttt{shadowJar} -> \texttt{build/libs/*-all.jar} (plain/Ktor apps).
+    \item Spring Boot -> \texttt{bootJar} (same as Java).
+    \item What you use: exact fat-jar path in COPY (thin jar = dead box).
+\end{itemize}
+\subsection{Step 4 --- Port}
+\begin{lstlisting}[style=shell]
+grep -rn "port\|PORT" --include="*.kt" --include="*.conf" --include="*.yaml" src/ 2>/dev/null | head -5
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Ktor: \texttt{application.conf} (\texttt{ktor.deployment.port}, default 8080).
+    \item Spring: \texttt{server.port} (default 8080). Same PEN rule (log line).
+\end{itemize}
+\subsection{Step 5 --- Health}
+\begin{lstlisting}[style=shell]
+grep -rn "health\|/ping\|StatusPages" --include="*.kt" src/ 2>/dev/null | head -5
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Ktor has NO actuator --- health is hand-mapped or skipped.
+\end{itemize}
+\subsection{Steps 6-10 --- Same as Java guide}
+Settings (\texttt{env::var}?\texttt{System.getenv}), JAVA\_OPTS memory, framework\\
+(spring/ktor), tests (\texttt{./gradlew test}). See java-docker-guide.\\
+\newpage
+
+% ============================================================
+% PART 2: PRODUCTION TEMPLATES
+% ============================================================
+\section{PRODUCTION TEMPLATES}
+
+\subsection{KTOR DOCKERFILE}
+
+\begin{lstlisting}[style=dockerfile, caption={KTOR DOCKERFILE}]
+# KTOR Production Dockerfile Template
+# (Spring-Kotlin: use java-guide SPRING-GRADLE-DOCKERFILE as-is)
+
+FROM gradle:8.5-jdk21-alpine AS builder
+WORKDIR /app
+COPY build.gradle.kts settings.gradle.kts gradle.properties ./
+COPY gradle ./gradle 2>/dev/null; COPY gradlew ./ 2>/dev/null
+COPY src ./src
+# shadowJar (plain/Ktor) --- Spring-Kotlin uses bootJar instead
+RUN ./gradlew shadowJar -x test --no-daemon 2>/dev/null || gradle shadowJar -x test --no-daemon
+
+FROM eclipse-temurin:21-jre-alpine
+RUN apk add --no-cache tini wget
+WORKDIR /app
+# shadowJar output: *-all.jar (Step 3 decides exact name)
+COPY --from=builder /app/build/libs/*-all.jar app.jar
+
+# Detective Step 4: YOUR_PORT (Ktor default 8080 via application.conf)
+EXPOSE 8080
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=75.0"
+
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
+# Detective Step 5: Ktor health is hand-mapped --- fix path or delete block
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD wget -qO- http://localhost:8080/health || exit 1
+
+ENTRYPOINT ["/sbin/tini", "--"]
+CMD ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]
+
+# === PLACEHOLDERS ===
+# YOUR_PORT = Step 4 (application.conf ktor.deployment.port or 8080)
+\end{lstlisting}
+
+\subsection{SPRING KOTLIN DOCKERFILE}
+
+\begin{lstlisting}[style=dockerfile, caption={SPRING KOTLIN DOCKERFILE}]
+# SPRING-KOTLIN Production Dockerfile Template
+# (Ktor apps: use KTOR-DOCKERFILE. Spring-Kotlin = Spring shape, Kotlin card.)
+
+FROM gradle:8.5-jdk21-alpine AS builder
+WORKDIR /app
+COPY build.gradle.kts settings.gradle.kts gradle.properties ./
+COPY gradle ./gradle 2>/dev/null; COPY gradlew ./ 2>/dev/null
+COPY src ./src
+# bootJar (Spring executable --- NOT the plain thin jar!)
+RUN ./gradlew bootJar -x test --no-daemon 2>/dev/null || gradle bootJar -x test --no-daemon
+
+FROM eclipse-temurin:21-jre-alpine
+RUN apk add --no-cache tini wget
+WORKDIR /app
+COPY --from=builder /app/build/libs/*-boot.jar app.jar
+
+# server.port or Spring default 8080
+EXPOSE 8080
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=75.0"
+
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
+# Actuator if the starter is present --- else fix path or delete block
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD wget -qO- http://localhost:8080/actuator/health || exit 1
+
+ENTRYPOINT ["/sbin/tini", "--"]
+CMD ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]
+
+# === PLACEHOLDERS ===
+# bootJar vs plain jar: bootJar = executable (BOOT-INF/), plain = dead box.
+#   PROOF: jar tf build/libs/*.jar | grep BOOT-INF
+# jvmTarget (Step 2 kotlin DETECTIVE) must be <= runner JDK (17 here)
+\end{lstlisting}
+
+\newpage
+
+\section{DOCKERIGNORE TEMPLATE}
+
+\begin{lstlisting}[style=shell, caption={DOCKERIGNORE}]
+# DOCKERIGNORE for Kotlin (JVM --- same as Java)
+.git
+.github/
+*.md
+docs/
+build/
+out/
+*.class
+*.jar
+.vscode/
+.idea/
+*.iml
+Dockerfile*
+.dockerignore*
+compose.yaml
+docker-compose*.yml
+.env
+.env.*
+!.env.example
+# KEEP: build.gradle.kts, settings.gradle.kts, gradlew, gradle/
+\end{lstlisting}
+\newpage
+
+% ============================================================
+% PART 4: ERROR CATALOG
+% ============================================================
+\section{ERROR CATALOG --- Kotlin}
+\subsection{BUILD: thin jar shipped (wanted shadowJar/bootJar fat jar --- \texttt{jar tf} check);}
+\subsection{jvmTarget vs runner JDK mismatch (Step 2); gradlew without +x (\texttt{chmod +x gradlew}).}
+\subsection{RUNTIME: same JVM trio as Java (OOM 137->MaxRAM, slow start->grace 30s+,}
+\subsection{port trio must agree). Ktor: no actuator --- 404 means HEALTHCHECK points}
+\subsection{at an unmapped path; map it in code or delete the block.}
+\newpage
+
+% ============================================================
+% PART 5: VERIFY CHECKLIST
+% ============================================================
+\section{VERIFY CHECKLIST --- Kotlin (mirrors Java, Ktor notes)}
+\subsection{1 BUILD \texttt{docker build -t my-kt-app:1 .} (green; fat jar in build/libs).}
+\subsection{2 RUN \texttt{-p 8080:8080} (stays up; JVM wake 20-60s normal).}
+\subsection{3 HEALTH \texttt{curl localhost:8080/health} (hand-mapped --- 404 = fix path or drop block).}
+\subsection{4 LOGS (Ktor \texttt{Responding at http://0.0.0.0:8080} = PEN).}
+\subsection{5 TESTS \texttt{./gradlew test} outside.}
+\subsection{6 NO-JDK (\texttt{which javac} -> CLEAN).}
+\subsection{7 LAYOUT (\texttt{ls /app} = app.jar only).}
+\subsection{8 NON-ROOT (\texttt{id} ? 0).}
+\subsection{9 MEMORY (stable, no 137).}
+\subsection{10 POLITE STOP (\textasciitilde{}instant via tini).}
+\subsection{11 SCAN (trivy 0 HIGH/CRITICAL).}
+\subsection{12 CLEAN (stop + rm).}
+\newpage
+
+% ============================================================
+% CLOSING
+% ============================================================
+\section{CLOSING}
+
+\vfill
+
+\begin{center}
+\textcolor{goblue}{\textbf{Reconnaissance First, Then Build, Then Verify!}}\\[0.3cm]
+\textcolor{codegray}{\textit{Production-Grade Always. From First Principles. Professional Hardening.}}
+\end{center}
+
+\end{document}

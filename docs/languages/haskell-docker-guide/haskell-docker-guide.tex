@@ -1,0 +1,411 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    pdftitle={Haskell Docker Guide},
+    pdfauthor={OpenCode},
+}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{graphicx}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% Colors
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.95}
+\definecolor{goblue}{rgb}{0.0,0.4,0.7}
+\definecolor{errorred}{rgb}{0.8,0.0,0.0}
+\definecolor{successgreen}{rgb}{0.0,0.6,0.0}
+\definecolor{warncolor}{rgb}{0.8,0.6,0.0}
+\definecolor{securityred}{rgb}{0.7,0.0,0.0}
+
+% Code listing style
+\lstdefinestyle{dockerfile}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{goblue},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2,
+    frame=single,
+    rulecolor=\color{goblue},
+}
+
+\lstdefinestyle{shell}{
+    backgroundcolor=\color{black!5},
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{goblue},
+    commentstyle=\color{codegreen},
+    stringstyle=\color{codepurple},
+    frame=single,
+    rulecolor=\color{black!30},
+    breaklines=true,
+}
+
+\lstset{style=dockerfile}
+
+% Custom boxes
+\newtcolorbox{dockerbox}[1][]{
+    colback=goblue!5,
+    colframe=goblue!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{errorbox}[1][]{
+    colback=errorred!5,
+    colframe=errorred!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{successbox}[1][]{
+    colback=successgreen!5,
+    colframe=successgreen!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{warnbox}[1][]{
+    colback=warncolor!5,
+    colframe=warncolor!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{securitybox}[1][]{
+    colback=securityred!5,
+    colframe=securityred!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+% Header/Footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{goblue}{\textbf{Go Docker Guide}}}
+\fancyhead[R]{\textcolor{codegray}{Production Best Practices}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% Title formatting
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{goblue}}
+  {\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{goblue!80}}
+  {\thesubsection}{1em}{}
+\titleformat{\subsubsection}
+  {\normalfont\normalsize\bfseries\color{goblue!60}}
+  {\thesubsubsection}{1em}{}
+
+\begin{document}
+
+% === TITLE PAGE ===
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+{\Huge\bfseries\textcolor{goblue}{Haskell Docker Guide}\\[0.5cm]}
+{\LARGE\textcolor{codegray}{Production-Grade Dockerfiles for ANY Haskell App}\\[0.3cm]}
+{\Large\textcolor{codegray}{From First Principles to Production}\\[2cm]}
+\rule{\textwidth}{1pt}\\[0.5cm]
+{\large Created by OpenCode}\\[0.2cm]
+{\large \today}\\[0.5cm]
+\rule{\textwidth}{1pt}
+\vfill
+{\small\textcolor{codegray}{Reconnaissance First, Then Build, Then Verify.}}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============================================================
+% PART 1: RECONNAISSANCE
+% ============================================================
+\section{HASKELL DOCKER DETECTIVE --- 10 Steps (compiled-binary family)}
+\subsection{Step 1 --- Build File (stack or cabal?)}
+\begin{lstlisting}[style=shell]
+ls stack.yaml *.cabal package.yaml 2>/dev/null
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item \texttt{stack.yaml} -> STACK template. \texttt{*.cabal}/\texttt{package.yaml} alone -> CABAL.
+    \item \texttt{package.yaml} (hpack) GENERATES the .cabal --- edit the yaml, not the output!
+\end{itemize}
+\subsection{Step 2 --- Binary Name (THE Haskell question --- verify locally!)}
+\begin{lstlisting}[style=shell]
+grep -E "^executable |main-is:" *.cabal package.yaml 2>/dev/null | head -6
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item \texttt{executable myapp} + \texttt{main-is: Main.hs} -> binary \texttt{myapp}.
+    \item PATH MOVES by tool/version: stack install dir, cabal dist-newstyle.
+\end{itemize}
+  PROOF RITUAL (never skip!):\\
+  - stack: \texttt{-{}-local-bin-path /app/bin} FORCES the path (template does this).\\
+  - cabal: \texttt{find dist-newstyle -name myapp -type f -executable} AFTER\\
+    a local build. COPY exactly what \texttt{find} shows.\\
+\subsection{Step 3 --- Resolver / GHC Pin}
+\begin{lstlisting}[style=shell]
+grep -E "^resolver:" stack.yaml 2>/dev/null; grep -E "^tested-with|^  GHC" *.cabal 2>/dev/null | head -3; ghc --version 2>/dev/null
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item \texttt{resolver: lts-22.31} -> GHC 9.6.x -> builder \texttt{haskell:9.4}.
+    \item Mismatch (code wants 9.2, builder has 9.6) = exotic type errors.
+\end{itemize}
+  Pin builder to resolver, not \texttt{latest}.\\
+\subsection{Step 4 --- Port + Health}
+\begin{lstlisting}[style=shell]
+grep -rn "run \|port\|PORT\|8080\|3000\|health\|/ping" src/ app/ 2>/dev/null | head -8
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Scotty \texttt{scotty 8080}, Warp \texttt{run 8080}, Yesod \texttt{warp 3000}-ish.
+    \item Default guess: \textbf{8080} (PENCIL until the \texttt{Serving on}/\texttt{Warp} log).
+    \item Health hand-mapped (no actuator in Haskell!) --- else skip.
+\end{itemize}
+\subsection{Step 5 --- ldd Ritual (THE systems step --- no guessing libs!)}
+\begin{lstlisting}[style=shell]
+ldd $(find dist-newstyle .stack-work -name YOUR_BINARY -type f 2>/dev/null | head -1)
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Output lists EVERY system lib the binary needs (\texttt{libgmp.so},
+\end{itemize}
+  \texttt{libssl.so}, \texttt{libz.so}...). EACH becomes a runner install line:\\
+  \texttt{gmp}, \texttt{openssl}, \texttt{zlib}... PROOF, not folklore!\\
+\subsection{Step 6 --- TLS Client?}
+\begin{lstlisting}[style=shell]
+grep -rn "http-client\|wreq\|req \|http-conduit" *.cabal package.yaml src/ 2>/dev/null | head -5
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Match -> runner needs \texttt{ca-certificates} (+ \texttt{openssl} per ldd Step 5).
+    \item Pure-serving app -> drop both.
+\end{itemize}
+\subsection{Step 7 --- Data Files (embedded or not?)}
+\begin{lstlisting}[style=shell]
+grep -rn "getDataFileName\|Paths_.*getDataDir\|embedFile" src/ *.cabal 2>/dev/null | head -5
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Cabal \texttt{data-files:} + \texttt{Paths\_*} = files expected BESIDE the binary
+\end{itemize}
+  -> COPY them to the identical relative spot (same trap as Rust .wasm!).\\
+\begin{itemize}[leftmargin=2cm]
+    \item \texttt{file-embed} (compiled IN) -> nothing to ship. Know which!
+\end{itemize}
+\subsection{Step 8 --- Tests}
+\begin{lstlisting}[style=shell]
+stack test 2>&1 | tail -3 || cabal test 2>&1 | tail -3
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item Green outside = resolver proven. Test suites never ship.
+\end{itemize}
+\subsection{Step 9 --- RTS Threads (THE Haskell performance trap!)}
+\begin{lstlisting}[style=shell]
+grep -rn "+RTS\|-N\|threaded" *.cabal package.yaml src/ 2>/dev/null | head -3
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item GHC binaries are SINGLE-THREADED unless built \texttt{threaded} AND run
+\end{itemize}
+  with \texttt{+RTS -N}. Check BOTH (cabal \texttt{ghc-options: -threaded} + CMD args).\\
+  A 16-core box running 1 thread = silent 15/16 waste!\\
+\subsection{Step 10 --- Snapshot Warmth (first build is SLOW)}
+\begin{itemize}[leftmargin=2cm]
+    \item Stackage snapshots download GBs on first build --- NORMAL (10-30 min
+\end{itemize}
+  for big resolvers!). Cache the deps layer (template order) so it\\
+  happens ONCE. CI should warm it, not every dev laptop.\\
+\newpage
+
+% ============================================================
+% PART 2: PRODUCTION TEMPLATES
+% ============================================================
+\section{PRODUCTION TEMPLATES}
+
+\subsection{CABAL DOCKERFILE}
+
+\begin{lstlisting}[style=dockerfile, caption={CABAL DOCKERFILE}]
+# CABAL Production Dockerfile Template (no stack.yaml)
+# Same shape as STACK --- only the build half differs (dist-newstyle maze!)
+
+FROM haskell:9.4 AS builder
+WORKDIR /app
+# Detective Steps 1+3: manifests first (cache)
+COPY *.cabal cabal.project* ./
+RUN cabal update
+COPY src ./src 2>/dev/null; COPY app ./app 2>/dev/null; COPY test ./test 2>/dev/null
+# Build library + executable (dependencies cached above)
+RUN cabal build all
+# Install binary to a KNOWN path (dist-newstyle moves by GHC+version!)
+RUN cabal install exe:YOUR_BINARY --installdir=/app/bin --overwrite-policy=always
+
+FROM alpine:3.24.1
+# Detective Steps 5-8: ldd proof decides these (GHC almost always: gmp)
+RUN apk add --no-cache tini wget gmp libffi ca-certificates
+WORKDIR /app
+COPY --from=builder /app/bin/YOUR_BINARY .
+
+# Detective Step 4: YOUR_PORT (Scotty/Warp default 8080)
+EXPOSE 8080
+
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -qO- http://localhost:8080/health || exit 1
+
+ENTRYPOINT ["/sbin/tini", "--", "./YOUR_BINARY"]
+
+# === PLACEHOLDERS ===
+# YOUR_BINARY = Step 2 executable name (EXACT!)
+# Find it locally FIRST (never guess the dist-newstyle path):
+#   find dist-newstyle -name YOUR_BINARY -type f -executable
+# RTS threads: CMD ["./YOUR_BINARY", "+RTS", "-N", "-RTS"] for multi-core
+#   (default single-threaded! --- ERROR-CATALOG)
+\end{lstlisting}
+
+\subsection{STACK DOCKERFILE}
+
+\begin{lstlisting}[style=dockerfile, caption={STACK DOCKERFILE}]
+# STACK Production Dockerfile Template (cabal: same shape, build cmd differs)
+
+FROM haskell:9.4 AS builder
+WORKDIR /app
+# Detective Steps 1+3: manifests first (cache: deps layer survives code edits)
+COPY stack.yaml package.yaml* ./
+COPY *.cabal ./
+RUN stack build --only-dependencies
+COPY src ./src 2>/dev/null; COPY app ./app 2>/dev/null; COPY test ./test 2>/dev/null
+# Detective Step 2: binaries to a KNOWN path (install dir moves by version!)
+RUN stack build --copy-bins --local-bin-path /app/bin
+
+FROM alpine:3.24.1
+# Detective Steps 5-8: ldd the binary outside, install EXACTLY those libs
+# (GHC almost always wants gmp; +openssl/ca-certificates if HTTPS clients)
+RUN apk add --no-cache tini wget gmp libffi ca-certificates
+WORKDIR /app
+COPY --from=builder /app/bin/YOUR_BINARY .
+
+# Detective Step 4: YOUR_PORT (Scotty/Warp default 8080)
+EXPOSE 8080
+
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -qO- http://localhost:8080/health || exit 1
+
+ENTRYPOINT ["/sbin/tini", "--", "./YOUR_BINARY"]
+
+# === PLACEHOLDERS ===
+# YOUR_BINARY = Step 2 executable name (EXACT --- verify via local --copy-bins!)
+# cabal variant: builder haskell:9.6, COPY *.cabal + cabal.project,
+#   RUN cabal update && cabal build, binary at dist-newstyle/... (find it with
+#   `find dist-newstyle -name YOUR_BINARY -type f` --- path moves, never guess!)
+\end{lstlisting}
+
+\newpage
+
+\section{DOCKERIGNORE TEMPLATE}
+
+\begin{lstlisting}[style=shell, caption={DOCKERIGNORE}]
+# DOCKERIGNORE for Haskell
+.git
+.github/
+*.md
+docs/
+.stack-work/
+dist-newstyle/
+dist/
+test/
+tests/
+.vscode/
+.idea/
+Dockerfile*
+.dockerignore*
+compose.yaml
+docker-compose*.yml
+.env
+.env.*
+!.env.example
+# KEEP: stack.yaml, *.cabal, package.yaml, src/, app/
+\end{lstlisting}
+\newpage
+
+% ============================================================
+% PART 4: ERROR CATALOG
+% ============================================================
+\section{ERROR CATALOG --- Haskell (full)}
+\subsection{BUILD: resolver/GHC mismatch (exotic type errors -> pin builder, Step 3);}
+\subsection{binary path guessed (install dir moves -> -{}-local-bin-path / local find}
+\subsection{proof, Step 2 --- NEVER guess!); cabal dist-newstyle maze (find ritual);}
+\subsection{hpack confusion (edit package.yaml, NOT the generated .cabal!);}
+\subsection{snapshot downloads (GBs first build --- warm CI cache, Step 10).}
+\subsection{RUNTIME: libgmp missing ("error while loading shared libraries" -> ldd}
+\subsection{ritual + gmp, Step 5); TLS libs missing (Step 6 pair); data-files}
+\subsection{missing (Paths\_* beside binary -> COPY identical spot, Step 7 --- the}
+\subsection{wasm-trap's Haskell twin!); single-threaded waste (no +RTS -N -> Step 9!);}
+\subsection{8080 confusion; unmapped health.}
+\newpage
+
+% ============================================================
+% PART 5: VERIFY CHECKLIST
+% ============================================================
+\section{VERIFY CHECKLIST --- Haskell (12 Steps, Production-Grade)}
+\subsection{Step 1 --- BUILD \texttt{docker build -t my-hs-app:1 .}}
+EXPECT green (first build SLOW --- snapshots, Step 10 --- normal).\\
+\subsection{Step 2 --- RUN \texttt{-p 8080:8080} stays up.}
+\subsection{Step 3 --- HEALTH mapped path (or dropped block).}
+\subsection{Step 4 --- LOGS (Warp/Serving line + port = PEN).}
+\subsection{Step 5 --- TESTS (\texttt{stack test}) outside.}
+\subsection{Step 6 --- NO TOOLCHAIN (\texttt{which ghc} -> CLEAN).}
+\subsection{Step 7 --- LAYOUT (\texttt{ls /app} = binary + data-files only).}
+\subsection{Step 8 --- NON-ROOT.}
+\subsection{Step 9 --- SIZE (\textasciitilde{}80-120MB).}
+\subsection{Step 10 --- POLITE STOP (tini).}
+\subsection{Step 11 --- SCAN (trivy 0 HIGH/CRITICAL).}
+\subsection{Step 12 --- CLEAN.}
+\subsection{PLUS: ldd proof (\texttt{ldd} libs ? installed --- Step 5 ritual);}
+\subsection{data-files proof (Paths\_* resolves --- Step 7);}
+\subsection{RTS proof (multi-core used? \texttt{+RTS -N} present --- Step 9!).}
+\newpage
+
+% ============================================================
+% CLOSING
+% ============================================================
+\section{CLOSING}
+
+\vfill
+
+\begin{center}
+\textcolor{goblue}{\textbf{Reconnaissance First, Then Build, Then Verify!}}\\[0.3cm]
+\textcolor{codegray}{\textit{Production-Grade Always. From First Principles. Professional Hardening.}}
+\end{center}
+
+\end{document}

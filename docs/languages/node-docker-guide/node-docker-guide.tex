@@ -1,0 +1,659 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    pdftitle={Node.js Docker Guide},
+    pdfauthor={OpenCode},
+}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{graphicx}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% Colors
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.95}
+\definecolor{goblue}{rgb}{0.0,0.4,0.7}
+\definecolor{errorred}{rgb}{0.8,0.0,0.0}
+\definecolor{successgreen}{rgb}{0.0,0.6,0.0}
+\definecolor{warncolor}{rgb}{0.8,0.6,0.0}
+\definecolor{securityred}{rgb}{0.7,0.0,0.0}
+
+% Code listing style
+\lstdefinestyle{dockerfile}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{goblue},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2,
+    frame=single,
+    rulecolor=\color{goblue},
+}
+
+\lstdefinestyle{shell}{
+    backgroundcolor=\color{black!5},
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{goblue},
+    commentstyle=\color{codegreen},
+    stringstyle=\color{codepurple},
+    frame=single,
+    rulecolor=\color{black!30},
+    breaklines=true,
+}
+
+\lstset{style=dockerfile}
+
+% Custom boxes
+\newtcolorbox{dockerbox}[1][]{
+    colback=goblue!5,
+    colframe=goblue!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{errorbox}[1][]{
+    colback=errorred!5,
+    colframe=errorred!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{successbox}[1][]{
+    colback=successgreen!5,
+    colframe=successgreen!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{warnbox}[1][]{
+    colback=warncolor!5,
+    colframe=warncolor!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+\newtcolorbox{securitybox}[1][]{
+    colback=securityred!5,
+    colframe=securityred!75!black,
+    fonttitle=\bfseries,
+    title=#1,
+    breakable
+}
+
+% Header/Footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{goblue}{\textbf{Go Docker Guide}}}
+\fancyhead[R]{\textcolor{codegray}{Production Best Practices}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% Title formatting
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{goblue}}
+  {\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{goblue!80}}
+  {\thesubsection}{1em}{}
+\titleformat{\subsubsection}
+  {\normalfont\normalsize\bfseries\color{goblue!60}}
+  {\thesubsubsection}{1em}{}
+
+\begin{document}
+
+% === TITLE PAGE ===
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+{\Huge\bfseries\textcolor{goblue}{Node.js Docker Guide}\\[0.5cm]}
+{\LARGE\textcolor{codegray}{Production-Grade Dockerfiles for ANY Node App}\\[0.3cm]}
+{\Large\textcolor{codegray}{From First Principles to Production}\\[2cm]}
+\rule{\textwidth}{1pt}\\[0.5cm]
+{\large Created by OpenCode}\\[0.2cm]
+{\large \today}\\[0.5cm]
+\rule{\textwidth}{1pt}
+\vfill
+{\small\textcolor{codegray}{Reconnaissance First, Then Build, Then Verify.}}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============================================================
+% PART 1: RECONNAISSANCE
+% ============================================================
+\section{NODE DOCKER DETECTIVE --- 10 Steps for ANY Node.js Application}
+Run these in ANY Node.js application folder to gather all information needed for a Dockerfile.\\
+\subsection{Step 1 --- Start Command (scripts.start)}
+\begin{lstlisting}[style=shell]
+grep -A 5 '"scripts"' package.json
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item What you see: \texttt{"start": "fastify start -l info app.js"}
+    \item What you use: \texttt{CMD ["npm", "start"]} (preserves the real command)
+    \item TRAP: \texttt{node app.js} on a fastify/fastify-cli app defines the plugin
+\end{itemize}
+  but never listens --- the container exits silently. If \texttt{scripts.start}\\
+  runs a CLI wrapper (\texttt{fastify start}, \texttt{nest start}), keep it in CMD.\\
+\begin{itemize}[leftmargin=2cm]
+    \item If no \texttt{scripts.start}: fall back to the \texttt{main} field (Step 2).
+\end{itemize}
+\subsection{Step 2 --- Entry File (main field)}
+\begin{lstlisting}[style=shell]
+grep '"main"' package.json
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item What you see: \texttt{"main": "app.js"} (or \texttt{index.js}, \texttt{server.js}, \texttt{dist/main.js})
+    \item What you use: the file CMD would run for plain apps:
+\end{itemize}
+  \texttt{CMD ["node", "index.js"]}\\
+\begin{itemize}[leftmargin=2cm]
+    \item Only valid when Step 1 has no CLI wrapper. A file that only
+\end{itemize}
+  \texttt{module.exports = ...} (defines, never listens) MUST NOT be run\\
+  with bare \texttt{node}.\\
+\subsection{Step 3 --- Node Version (engines / nvmrc)}
+\begin{lstlisting}[style=shell]
+grep -A 2 '"engines"' package.json; ls .nvmrc .node-version 2>/dev/null; cat .nvmrc 2>/dev/null
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item What you see: \texttt{"node": ">=20"} or \texttt{.nvmrc} containing \texttt{20}
+    \item What you use: \texttt{FROM node:20-alpine} (match major version)
+    \item If NOTHING: nobody pinned it --- YOU choose (20 = safe LTS), then
+\end{itemize}
+  \texttt{npm test} proves the choice. Record it as decided, not found.\\
+\subsection{Step 4 --- Package Manager (lockfile)}
+\begin{lstlisting}[style=shell]
+ls package-lock.json yarn.lock pnpm-lock.yaml bun.lockb 2>/dev/null
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item What you see: one of the four files
+    \item What you use:
+\end{itemize}
+  - \texttt{package-lock.json} -> \texttt{COPY package*.json ./} + \texttt{RUN npm ci -{}-omit=dev}\\
+  - \texttt{yarn.lock} -> \texttt{COPY package.json yarn.lock ./} + \texttt{RUN yarn install -{}-frozen-lockfile -{}-production}\\
+  - \texttt{pnpm-lock.yaml} -> \texttt{COPY package.json pnpm-lock.yaml ./} + \texttt{RUN pnpm install -{}-frozen-lockfile -{}-prod}\\
+  - \texttt{bun.lockb} -> \texttt{COPY package.json bun.lockb ./} + \texttt{RUN bun install -{}-production}\\
+\begin{itemize}[leftmargin=2cm]
+    \item RULE: the receipt decides --- never mix managers.
+\end{itemize}
+\subsection{Step 5 --- Port Number}
+\begin{lstlisting}[style=shell]
+grep -rn "listen\|PORT" --include="*.js" --include="*.ts" --include="*.mjs" --exclude-dir=node_modules --exclude-dir=dist . | head -5
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item What you see: \texttt{app.listen(3000)} (PEN) or nothing (PENCIL -> default)
+    \item What you use: \texttt{EXPOSE <port>}
+    \item Framework defaults: fastify/express 3000, NestJS 3000, Next.js 3000.
+\end{itemize}
+  No clue in code = default + verify from the \texttt{listening at} log line.\\
+\begin{itemize}[leftmargin=2cm]
+    \item Reject impostors: \texttt{http://...:5001} inside a URL you CALL is the
+\end{itemize}
+  neighbor's port, not yours. \texttt{listen}/\texttt{bind} = ours.\\
+\subsection{Step 6 --- Health Endpoint}
+\begin{lstlisting}[style=shell]
+grep -rn "/health\|/healthz\|/ping\|/ready" --include="*.js" --include="*.ts" --exclude-dir=node_modules . | head -5
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item What you see: \texttt{fastify.get('/health', ...)} or \texttt{app.get('/health', ...)}
+    \item What you use: \texttt{/health} in the HEALTHCHECK command
+    \item If NOTHING: skip HEALTHCHECK (never invent an endpoint).
+\end{itemize}
+\subsection{Step 7 --- Environment Variables}
+\begin{lstlisting}[style=shell]
+grep -rhoP "process\.env\.\w+" --include="*.js" --include="*.ts" --exclude-dir=node_modules . | sort -u
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item What you see: \texttt{process.env.PORT}, \texttt{process.env.DATABASE\_URL}, ...
+    \item What you use: required (bare read) -> \texttt{-e} flags at \texttt{docker run};
+\end{itemize}
+  optional (\texttt{|| default}) -> bake default with \texttt{ENV} or omit.\\
+\begin{itemize}[leftmargin=2cm]
+    \item ALSO check: \texttt{.env.example} file --- it IS the settings list, copy it
+\end{itemize}
+  as the reference (never commit a real \texttt{.env} into the image).\\
+\subsection{Step 8 --- Native Modules (build tools?)}
+\begin{lstlisting}[style=shell]
+grep -E '"(bcrypt|sharp|sqlite3|canvas|node-sass|better-sqlite3|microtime)"' package.json
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item What you see: a match, or nothing
+    \item What you use: match -> builder needs \texttt{python3 make g++}
+\end{itemize}
+  (\texttt{RUN apk add -{}-no-cache python3 make g++} on alpine).\\
+  No match -> plain install, no build tools.\\
+\subsection{Step 9 --- Framework (start-shape confirmation)}
+\begin{lstlisting}[style=shell]
+grep -E '"(fastify|express|@nestjs/core|koa|hapi|next)"' package.json
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item fastify + fastify-cli -> CMD must be the start script (Step 1 trap).
+    \item NestJS -> needs \texttt{RUN npm run build} first, CMD \texttt{node dist/main.js}.
+    \item express/plain -> CMD \texttt{node <main>} is correct.
+    \item next -> \texttt{npm run build} at build time, CMD \texttt{npm start} (serves \texttt{.next}).
+\end{itemize}
+\subsection{Step 10 --- Test Command (proves the box later)}
+\begin{lstlisting}[style=shell]
+grep -A 3 '"scripts"' package.json | grep '"test"'
+\end{lstlisting}
+\begin{itemize}[leftmargin=2cm]
+    \item What you see: \texttt{"test": "tap ..."}, \texttt{"test": "jest"}, or nothing
+    \item What you use: run it on the host BEFORE building (green = your
+\end{itemize}
+  version choice from Step 3 is proven). Tests never ship\\
+  (\texttt{-{}-omit=dev} drops jest/tap/vitest from the image).\\
+\newpage
+
+% ============================================================
+% PART 2: PRODUCTION TEMPLATES
+% ============================================================
+\section{PRODUCTION TEMPLATES}
+
+\subsection{EXPRESS DOCKERFILE}
+
+\begin{lstlisting}[style=dockerfile, caption={EXPRESS DOCKERFILE}]
+# EXPRESS Production Dockerfile Template
+# Fill YOUR_* placeholders from detective steps
+# Source proof: worldwide Express best practices 2026 (single-stage + builder)
+
+# === STAGE 1: BUILD ===
+FROM node:20-alpine AS builder
+WORKDIR /app
+ENV NODE_ENV=production
+
+# Detective Step 4: lockfile decides (npm shown)
+COPY package*.json ./
+RUN npm ci --omit=dev
+COPY . .
+
+# === STAGE 2: RUNTIME ===
+FROM node:20-alpine
+RUN apk add --no-cache tini wget
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app .
+
+# Detective Step 5: YOUR_PORT (default Express: 3000)
+EXPOSE 3000
+
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
+# Detective Step 6: delete block if no health endpoint
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -qO- http://localhost:3000/health || exit 1
+
+ENTRYPOINT ["/sbin/tini", "--"]
+
+# Detective Steps 1+2: express apps listen directly --- main file is safe.
+# Use ["npm", "start"] when scripts.start exists, else ["node", "<main>"]:
+CMD ["npm", "start"]
+
+# === PLACEHOLDERS ===
+# YOUR_PORT   = Step 5 (e.g. 3000, 8080)
+# YOUR_HEALTH = Step 6 (e.g. /health) --- delete HEALTHCHECK if none
+# YOUR_MAIN   = Step 2 main file --- used only when no start script
+\end{lstlisting}
+
+\subsection{FASTIFY DOCKERFILE}
+
+\begin{lstlisting}[style=dockerfile, caption={FASTIFY DOCKERFILE}]
+# FASTIFY Production Dockerfile Template
+# Fill YOUR_* placeholders from detective steps
+# Source proof: order-service (Node 20, Fastify :3000, scripts.start preserved)
+
+# === STAGE 1: BUILD ===
+FROM node:20-alpine AS builder
+WORKDIR /app
+ENV NODE_ENV=production
+
+# Detective Step 4: lockfile decides these two lines (npm shown)
+COPY package*.json ./
+RUN npm ci --omit=dev
+
+# Source code (cached after deps)
+COPY . .
+
+# === STAGE 2: RUNTIME ===
+FROM node:20-alpine
+RUN apk add --no-cache tini wget
+WORKDIR /app
+ENV NODE_ENV=production
+
+# Two layers on purpose: node_modules stays cached on source-only changes
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app .
+
+# Detective Step 5: YOUR_PORT (default Fastify: 3000)
+EXPOSE 3000
+
+# SECURITY: non-root user (never run as root in production)
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
+# HEALTH CHECK: Detective Step 6 path (skip block if no health endpoint)
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -qO- http://localhost:3000/health || exit 1
+
+# Graceful shutdown guard
+ENTRYPOINT ["/sbin/tini", "--"]
+
+# Detective Step 1: preserve scripts.start --- NEVER bare `node app.js`
+# on a fastify plugin (defines, never listens, exits silently)
+CMD ["npm", "start"]
+
+# === PLACEHOLDERS TO FILL FROM DETECTIVE STEPS ===
+# YOUR_PORT  = Step 5 port number (e.g. 3000)
+# YOUR_HEALTH = Step 6 path (e.g. /health) --- delete HEALTHCHECK if none
+# YOUR_START = Step 1 start script --- keep ["npm", "start"] when it runs
+#              a CLI wrapper; use ["node", "<main>"] only for plain apps
+
+# === WHEN TO ADD BUILD TOOLS ===
+# If Step 8 grep found native modules -> add to STAGE 1:
+#   RUN apk add --no-cache python3 make g++
+\end{lstlisting}
+
+\subsection{NESTJS DOCKERFILE}
+
+\begin{lstlisting}[style=dockerfile, caption={NESTJS DOCKERFILE}]
+# NESTJS Production Dockerfile Template
+# Fill YOUR_* placeholders from detective steps
+# Source proof: NestJS dist-build convention (tsc -> dist/main.js)
+
+# === STAGE 1: BUILD (needs devDeps: typescript, @nestjs/cli) ===
+FROM node:20-alpine AS builder
+WORKDIR /app
+ENV NODE_ENV=production
+
+# Install ALL deps first (build needs devDependencies!)
+COPY package*.json ./
+RUN npm ci
+
+COPY . .
+
+# Detective Step 9: TypeScript MUST compile (dist/ never exists otherwise)
+RUN npm run build
+
+# Prune dev dependencies for the runtime copy
+RUN npm prune --omit=dev
+
+# === STAGE 2: RUNTIME ===
+FROM node:20-alpine
+RUN apk add --no-cache tini wget
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/dist ./dist
+
+# Detective Step 5: YOUR_PORT (default NestJS: 3000)
+EXPOSE 3000
+
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
+# Detective Step 6: delete block if no health endpoint
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -qO- http://localhost:3000/health || exit 1
+
+ENTRYPOINT ["/sbin/tini", "--"]
+
+# NestJS compiled entry --- always dist/main.js, never src/*.ts
+CMD ["node", "dist/main.js"]
+
+# === PLACEHOLDERS ===
+# YOUR_PORT   = Step 5 (e.g. 3000, 8080)
+# YOUR_HEALTH = Step 6 (e.g. /health) --- delete HEALTHCHECK if none
+# NOTE: never COPY src/ to runtime --- only dist/ + node_modules travel
+\end{lstlisting}
+
+\newpage
+
+\section{DOCKERIGNORE TEMPLATE}
+
+\begin{lstlisting}[style=shell, caption={DOCKERIGNORE}]
+# DOCKERIGNORE for Node.js Applications
+# Copy this to your Node app folder as .dockerignore
+
+# Version control
+.git
+.gitignore
+.gitlab-ci.yml
+.github/
+
+# Documentation (server does not read at runtime)
+README.md
+CHANGELOG.md
+LICENSE
+*.md
+docs/
+
+# Dependencies (rebuilt inside Docker --- NEVER copy host node_modules:
+# wrong OS builds poison the image)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-store/
+
+# Tests + tooling configs (run on host/CI, not in container)
+test/
+tests/
+__tests__/
+*.test.js
+*.test.ts
+*.spec.js
+coverage/
+.nyc_output/
+jest.config.*
+vitest.config.*
+tap-snapshots/
+
+# TypeScript sources when shipping compiled output only
+# (NestJS template: uncomment if runtime copies dist/ only)
+# src/
+# tsconfig.tsbuildinfo
+
+# Build artifacts + local runs
+dist/
+build/
+.next/
+out/
+*.log
+*.pid
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Docker files (recipe, not runtime)
+Dockerfile
+Dockerfile-1
+Dockerfile-2
+.dockerignore
+.dockerignore-1
+docker-compose*.yml
+
+# Environment files (secrets NEVER in image, pass -e at runtime)
+.env
+.env.*
+!.env.example
+environment.sh
+
+# Local toolchains
+.nvmrc
+# (keep .nvmrc OUT --- version is decided by FROM, not by a file)
+\end{lstlisting}
+\newpage
+
+% ============================================================
+% PART 4: ERROR CATALOG
+% ============================================================
+\section{ERROR CATALOG --- Node.js: Common Errors + Fixes}
+\subsection{BUILD ERRORS (docker build)}
+\subsubsection{"npm ci can only install packages when your package.json and package-lock.json are in sync"}
+FIX: Lockfile outdated. Run \texttt{npm install} on host to re-sync, then rebuild.\\
+PROOF: \texttt{git diff -{}-stat package-lock.json} should show the sync commit.\\
+\subsubsection{"Cannot find module 'X'"}
+FIX: \texttt{npm ci -{}-omit=dev} removed a package that code imports at runtime\\
+(usually a test tool wrongly imported in src/).\\
+PROOF: \texttt{grep -rn "require('X')\textbackslash{}|from 'X'" src routes plugins} --- move X to\\
+dependencies, or remove the import.\\
+\subsubsection{"gyp ERR! build error" / node-gyp failures}
+FIX: Native module needs a compiler. Add to builder stage:\\
+\texttt{RUN apk add -{}-no-cache python3 make g++} (Detective Step 8).\\
+PROOF: Step 8 grep lists bcrypt/sharp/sqlite3/canvas.\\
+\subsubsection{"COPY failed: no source files ... package*.json"}
+FIX: Wrong directory --- no package.json here.\\
+PROOF: \texttt{ls package.json} must succeed; \texttt{cd} to the app folder first.\\
+\subsection{RUNTIME ERRORS (docker run / curl)}
+\subsubsection{Container exits immediately (code 0), no logs, nothing listens}
+FIX: CMD runs a file that only DEFINES the app (\texttt{node app.js} on a\\
+fastify plugin). Preserve the start script: \texttt{CMD ["npm", "start"]}.\\
+PROOF: \texttt{docker logs <name>} is empty; package.json \texttt{scripts.start}\\
+runs a CLI wrapper. See FASTIFY-DOCKERFILE + Detective Step 1.\\
+\subsubsection{"Error: Cannot find module '/app/app.js'"}
+FIX: \texttt{main} field points at a file that was never copied (or\\
+TypeScript not compiled --- dist/ missing).\\
+PROOF: \texttt{docker run -{}-rm <img> ls /app}; for NestJS check \texttt{dist/main.js}\\
+exists (add \texttt{RUN npm run build}).\\
+\subsubsection{"connection refused" on curl localhost:PORT/health}
+FIX (one of): wrong \texttt{-p} mapping vs EXPOSE; app listens on\\
+\texttt{127.0.0.1} instead of \texttt{0.0.0.0} (fix the listen call, not Docker);\\
+HEALTHCHECK path wrong (check Detective Step 6).\\
+PROOF: \texttt{docker logs <name>} shows the real \texttt{listening at} line.\\
+\subsubsection{"EACCES: permission denied" writing files}
+FIX: Running as \texttt{app} user (correct!) but code writes into the image\\
+(e.g. logs/, uploads/). Mount a volume or set a writable path via env.\\
+PROOF: \texttt{docker exec <name> id} shows non-root; app config shows the path.\\
+\subsubsection{Env-dependent crash ("missing setting", "undefined")}
+FIX: A required \texttt{process.env.X} was not passed. Add \texttt{-e X=...} or\\
+\texttt{-{}-env-file .env} to \texttt{docker run}.\\
+PROOF: Detective Step 7 list vs your \texttt{-e} flags, one by one.\\
+\newpage
+
+% ============================================================
+% PART 5: VERIFY CHECKLIST
+% ============================================================
+\section{VERIFY CHECKLIST --- Node.js (12 Steps, Production-Grade)}
+After building YOUR Dockerfile, run each step 1 by 1. If ANY step fails, fix before moving to next.\\
+\subsection{Step 1 --- BUILD}
+\begin{lstlisting}[style=shell]
+docker build -t my-node-app:1 .
+\end{lstlisting}
+EXPECT: green, no errors\\
+ERROR lockfile sync $\rightarrow$ \texttt{npm install} on host, rebuild\\
+ERROR gyp/build $\rightarrow$ add python3 make g++ to builder (Detective Step 8)\\
+\subsection{Step 2 --- RUN}
+\begin{lstlisting}[style=shell]
+docker run -d -p 3000:3000 --name my-node-app my-node-app:1
+\end{lstlisting}
+EXPECT: container stays up (\texttt{docker ps} shows it, not \texttt{Exited})\\
+ERROR instant exit $\rightarrow$ CMD trap (bare \texttt{node} on a plugin file) --- see ERROR-CATALOG\\
+\subsection{Step 3 --- HEALTH}
+\begin{lstlisting}[style=shell]
+curl -s localhost:3000/health
+\end{lstlisting}
+EXPECT: \texttt{\{"status":"ok",...\}}\\
+ERROR "connection refused" $\rightarrow$ \texttt{-p} vs EXPOSE mismatch, or app bound to 127.0.0.1\\
+\subsection{Step 4 --- LOGS (the pencil-to-pen proof)}
+\begin{lstlisting}[style=shell]
+docker logs my-node-app
+\end{lstlisting}
+EXPECT: \texttt{Server listening at http://...:3000} --- the port is now PEN\\
+ERROR nothing $\rightarrow$ CMD ran a define-only file (same trap as Step 2)\\
+\subsection{Step 5 --- TESTS OUTSIDE}
+\begin{lstlisting}[style=shell]
+npm test
+\end{lstlisting}
+EXPECT: all pass --- proves your Node version choice (Detective Step 3)\\
+\subsection{Step 6 --- PROOF NO DEV TOOLBOX}
+\begin{lstlisting}[style=shell]
+docker run --rm my-node-app:1 ls /app/node_modules/.bin | grep -E "tap|jest|vitest|mocha" || echo CLEAN
+\end{lstlisting}
+EXPECT: \texttt{CLEAN} (\texttt{-{}-omit=dev} worked)\\
+BAD: test runners listed $\rightarrow$ install line wrong\\
+\subsection{Step 7 --- NON-ROOT CHECK}
+\begin{lstlisting}[style=shell]
+docker exec my-node-app id
+\end{lstlisting}
+EXPECT: \texttt{uid=... (app)}, never \texttt{uid=0(root)}\\
+\subsection{Step 8 --- LAYERS / SIZE}
+\begin{lstlisting}[style=shell]
+docker history my-node-app:1
+\end{lstlisting}
+EXPECT: node\_modules layer cached; image \textasciitilde{}200-300MB (alpine)\\
+BAD: huge image $\rightarrow$ build tools left in runtime, or single-stage with devDeps\\
+\subsection{Step 9 --- STOP IS POLITE}
+\begin{lstlisting}[style=shell]
+time docker stop my-node-app
+\end{lstlisting}
+EXPECT: stops in \textasciitilde{}1-2s (tini forwarded SIGTERM)\\
+BAD: 10s hang $\rightarrow$ ENTRYPOINT/tini missing (then SIGKILL, rude)\\
+\subsection{Step 10 --- ENV COMPLETENESS}
+\begin{lstlisting}[style=shell]
+docker run --rm my-node-app:1 node -e "console.log('boot ok')"
+\end{lstlisting}
+Counter-check: compare Detective Step 7 env list against your \texttt{-e} flags.\\
+Missing required var $\rightarrow$ loud crash on real start (fix with \texttt{-{}-env-file}).\\
+\subsection{Step 11 --- VULNERABILITY SCAN}
+\begin{lstlisting}[style=shell]
+trivy image my-node-app:1
+\end{lstlisting}
+EXPECT: 0 HIGH/CRITICAL (if any: update base image tag, rebuild)\\
+\subsection{Step 12 --- CLEAN}
+\begin{lstlisting}[style=shell]
+docker stop my-node-app && docker rm my-node-app
+\end{lstlisting}
+Use \texttt{-{}-rm} flag for automatic cleanup: \texttt{docker run -{}-rm ...}\\
+\newpage
+
+% ============================================================
+% CLOSING
+% ============================================================
+\section{CLOSING}
+
+\vfill
+
+\begin{center}
+\textcolor{goblue}{\textbf{Reconnaissance First, Then Build, Then Verify!}}\\[0.3cm]
+\textcolor{codegray}{\textit{Production-Grade Always. From First Principles. Professional Hardening.}}
+\end{center}
+
+\end{document}

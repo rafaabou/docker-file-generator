@@ -1,0 +1,41 @@
+# PLAIN-SBT Production Dockerfile Template (non-Play: Akka-HTTP, http4s, workers)
+# Three flows (generator picks by card): dist (Play zip) / stage
+# (JavaAppPackaging dir) / package (plain jar + mainClass). This file
+# shows the PLAIN flow — Play apps use PLAY-DOCKERFILE instead.
+
+FROM hseeberger/scala-sbt:11.0.12_1.5.5_2.13.6 AS builder
+RUN apk add --no-cache unzip
+WORKDIR /app
+COPY build.sbt ./
+COPY project ./project
+RUN sbt update
+COPY . .
+# Plain flow: package (thin jar + classpath). stage/dist for packager apps.
+RUN sbt package
+
+FROM eclipse-temurin:11-jre-alpine
+RUN apk add --no-cache tini wget unzip
+WORKDIR /app
+COPY --from=builder /app/target/scala-*/*.jar /app/
+
+# Detective Step 4: YOUR_PORT (Akka-HTTP/http4s: in code — PEN hunt!)
+EXPOSE 8080
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=75.0"
+
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
+# No actuator in plain apps — mapped path or delete block
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD wget -qO- http://localhost:8080/health || exit 1
+
+ENTRYPOINT ["/sbin/tini", "--"]
+
+# Detective Step 2: mainClass EXACT (packages matter: com.example.Main)
+# No mainClass set? STOP — set it in build.sbt first (honest TODO rule!)
+CMD ["sh", "-c", "java $JAVA_OPTS -cp app.jar YOUR_MAIN_CLASS"]
+
+# === PLACEHOLDERS ===
+# YOUR_MAIN_CLASS = Step 2 (EXACT, packages included!)
+# Akka remoting/clustering? Extra ports (25520!) + EXPOSE each — Step 4 hunt
+#   must catch ALL binds, not just HTTP (artery port is the classic miss!)
