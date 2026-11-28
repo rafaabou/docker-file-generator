@@ -223,6 +223,7 @@ for _arg in "$@"; do
             echo "                      kafka/elasticsearch/cassandra/neo4j/nats/minio/"
             echo "                      memcached/mssql - health-gated depends_on)"
             echo "  --fast              Skip docker/hadolint checks (tests, saves Hub quota)"
+            echo "  --multi-stage       Builder/runtime Dockerfile for single-stage projects"
             echo "  --check             Verify Dockerfile-1 matches detection (no writes, exit 1 on drift)"
             echo ""
             echo "Env: PORT=8080 HEALTH=/ping STOPSIGNAL=SIGTERM COMPOSE_BIND=127.0.0.1 (override detection)"
@@ -248,6 +249,7 @@ for _arg in "$@"; do
         --init) INIT_MODE=1 ;;
         --compose) WANT_COMPOSE=1 ;;
         --fast) SKIP_CHECKS=1 ;;
+        --multi-stage) MULTI_STAGE=1 ;;
         *) TARGET_DIR="$_arg" ;;
     esac
 done
@@ -542,6 +544,7 @@ if [ "$GEN_ALL" = "1" ]; then
                 if [ "$SKIP_D2" = "1" ]; then _child_args="${_child_args} --no-dockerfile-2"; fi
                 if [ "${SKIP_CHECKS:-0}" = "1" ]; then _child_args="${_child_args} --fast"; fi
                 if [ "$CHECK_MODE" = "1" ]; then _child_args="${_child_args} --check"; fi
+                if [ "${MULTI_STAGE:-0}" = "1" ]; then _child_args="${_child_args} --multi-stage"; fi
                 _child_fail=0
                 # _child_args holds flags - splitting is intentional
                 # shellcheck disable=SC2086
@@ -4096,7 +4099,27 @@ detect_generic() {
             echo "[WARN] No entrypoint found - edit the TODO CMD in Dockerfile-1"
             GEN_CMD="# TODO: set your start command, e.g. CMD [\"./myapp\"]"
         fi
-        cat > Dockerfile-1 << EOF
+        if [ "${MULTI_STAGE:-0}" = "1" ]; then
+            cat > Dockerfile-1 << EOF
+FROM alpine:${ALPINE_VER} AS builder
+RUN apk add --no-cache build-base ca-certificates
+WORKDIR /app
+COPY . .
+${GEN_CHMOD}
+
+FROM alpine:${ALPINE_VER} AS runtime
+RUN apk add --no-cache tini wget ca-certificates
+WORKDIR /app
+COPY --from=builder /app /app
+EXPOSE ${PORT}
+RUN addgroup -S app && adduser -S app -G app
+USER app
+${HEALTHCHECK_BLOCK}
+ENTRYPOINT ["/sbin/tini", "--"]
+${GEN_CMD}
+EOF
+        else
+            cat > Dockerfile-1 << EOF
 FROM alpine:${ALPINE_VER}
 RUN apk add --no-cache tini wget ca-certificates
 WORKDIR /app
@@ -4109,6 +4132,7 @@ ${HEALTHCHECK_BLOCK}
 ENTRYPOINT ["/sbin/tini", "--"]
 ${GEN_CMD}
 EOF
+        fi
     fi
 
     # Generic .dockerignore

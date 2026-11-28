@@ -54,6 +54,25 @@ def test_generic_without_entrypoint_is_a_todo(tmp_path: Path) -> None:
     assert "# TODO" in rendered.dockerfile_1
 
 
+def test_generic_multi_stage_builder_runtime(tmp_path: Path) -> None:
+    (tmp_path / "run.sh").write_text("#!/bin/sh\nexec ./app\n", encoding="utf-8")
+    facts = detect_generic(tmp_path)
+    rendered = render_generic(facts, tmp_path, RenderOptions(multi_stage=True))
+    text = rendered.dockerfile_1
+    assert f"FROM {facts.alpine_image} AS builder" in text
+    assert "COPY --from=builder /app /app" in text
+    assert f"FROM {facts.alpine_image} AS runtime" in text
+    assert 'CMD ["./run.sh"]' in text
+    assert "AS builder" not in render_generic(facts, tmp_path, RenderOptions()).dockerfile_1
+
+
+def test_generic_multi_stage_keeps_existing_dockerfile(tmp_path: Path) -> None:
+    (tmp_path / "Dockerfile").write_text("FROM scratch\nCMD [\"/app\"]\n", encoding="utf-8")
+    facts = detect_generic(tmp_path)
+    rendered = render_generic(facts, tmp_path, RenderOptions(multi_stage=True))
+    assert rendered.dockerfile_1.startswith("FROM scratch\n")
+
+
 def test_generic_honours_overrides(tmp_path: Path) -> None:
     facts = detect_generic(tmp_path, port_override="9000", health_override="/ready")
     assert facts.port == "9000"

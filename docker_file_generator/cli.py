@@ -62,9 +62,10 @@ def cli() -> None:
 @click.option("--init", "init_mode", is_flag=True, default=False, help="Write a starter configuration file.")
 @click.option("--compose", is_flag=True, default=False, help="Also write compose.yaml.")
 @click.option("--fast", is_flag=True, default=False, help="Skip docker/hadolint checks.")
+@click.option("--multi-stage", "multi_stage", is_flag=True, default=False, help="Use a builder/runtime Dockerfile for single-stage (generic) projects.")
 @click.option("--all", "all_apps", is_flag=True, default=False, help="Monorepo: one Dockerfile-1 per app.")
 @config_options
-def generate(path: str | None, dry_run: bool, check_mode: bool, no_dockerfile_2: bool, init_mode: bool, compose: bool, fast: bool, all_apps: bool, config_path: str | None, no_config: bool, validate_config: bool, print_config: bool, explain_key: str | None) -> None:
+def generate(path: str | None, dry_run: bool, check_mode: bool, no_dockerfile_2: bool, init_mode: bool, compose: bool, fast: bool, multi_stage: bool, all_apps: bool, config_path: str | None, no_config: bool, validate_config: bool, print_config: bool, explain_key: str | None) -> None:
     """Generate Dockerfiles for a project."""
     root = Path(path) if path else Path.cwd()
     try:
@@ -127,6 +128,7 @@ def generate(path: str | None, dry_run: bool, check_mode: bool, no_dockerfile_2:
         check=check_mode,
         init=init_mode,
         all_apps=all_apps,
+        multi_stage=multi_stage,
         images=overrides("images."),
         backing=overrides("backing_services."),
     )

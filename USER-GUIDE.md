@@ -267,7 +267,9 @@ python3 -m docker_file_generator route /path/to/your/project
 ```
 
 Flags map to the Bash wrapper: `--fast` skips docker/hadolint checks,
-`--no-dockerfile-2` skips the release variant. `--compose`, `--check` and
+`--no-dockerfile-2` skips the release variant. `--multi-stage` turns the
+generic fallback into a builder stage plus a minimal runtime stage; the
+language targets already emit builder/runtime stages. `--compose`, `--check` and
 `--all` are Bash-only modes: run them through `create-dockerfile.sh`. The
 Python CLI declines those modes with exit code 20 instead of writing a partial
 result.
@@ -637,7 +639,7 @@ docker rm -f my-app
 ## 9. Run the regression tests
 
 Python-side tests (unit, CLI, detection parity, render parity, console parity,
-migration matrix, generated docs) — 536 tests:
+migration matrix, generated docs) — 539 tests:
 
 ```bash
 cd <path-to-docker-file-generator>
@@ -886,7 +888,7 @@ Before deployment:
 - Keep `COMPOSE_BIND=127.0.0.1` unless remote access is required.
 - Confirm the health route with `curl`.
 - Confirm the image runs as a non-root user.
-- Run the 306-case Bash suite and the 536-test Python suite (99% coverage gate).
+- Run the 306-case Bash suite and the 539-test Python suite (99% coverage gate).
 - Run `certify-all.sh` when changing templates.
 - Scan the final image with an approved vulnerability scanner.
 - Test migrations, backups, monitoring, rollback, and resource limits.

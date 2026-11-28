@@ -102,6 +102,7 @@ class RenderOptions:
     vcs_ref: str = "unknown"
     image_tag: str = "my-app"
     write_resolved_config: bool = True
+    multi_stage: bool = False
 
 
 @dataclass

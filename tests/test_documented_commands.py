@@ -159,6 +159,21 @@ def test_guide_wrapper_init_example(tmp_path):
     assert (root / "dockerfile.conf").is_file()
 
 
+def test_multi_stage_flag_is_documented_and_works(tmp_path):
+    assert "--multi-stage" in README
+    assert "--multi-stage" in GUIDE
+    assert "--multi-stage" in cli("generate", "--help").stdout
+    root = tmp_path / "genericms"
+    root.mkdir()
+    (root / "run.sh").write_text("#!/bin/sh\nexec ./app\n", encoding="utf-8")
+    result = wrapper("--no-dockerfile-2", "--fast", "--multi-stage", cwd=root)
+    assert result.returncode == 0, result.stdout + result.stderr
+    text = (root / "Dockerfile-1").read_text(encoding="utf-8")
+    assert " AS builder" in text
+    assert " AS runtime" in text
+    assert "COPY --from=builder /app /app" in text
+
+
 def test_certify_non_default_config_is_documented():
     assert "CERTIFY_CONFIG" in README
     assert "CERTIFY_CONFIG" in GUIDE

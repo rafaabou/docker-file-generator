@@ -2,8 +2,8 @@
 # CREATE-DOCKERFILE.SH — Universal Dockerfile Generator (compatibility wrapper)
 # Supports: Python, Go, Node.js, Rust, Java, Ruby, C#, PHP, Kotlin, Swift, Scala, Elixir, Clojure, Haskell
 # Usage: ./create-dockerfile.sh [DIR] [--dry-run] [--no-dockerfile-2] [--all]
-#        [--init] [--compose] [--fast] [--check] [--help]
-# Tests: ./tests/bash/run-all.sh (306 cases); python3 -m pytest tests -q (536 cases, 99% coverage gate)
+#        [--init] [--compose] [--fast] [--check] [--multi-stage] [--help]
+# Tests: ./tests/bash/run-all.sh (306 cases); python3 -m pytest tests -q (539 cases, 99% coverage gate)
 #
 # This file only routes. The historical Bash renderer moved, unchanged, to
 # bash-renderer/create-dockerfile-legacy.sh and still owns every language that has no
@@ -44,6 +44,7 @@ CHECK_MODE=0
 WANT_ALL=0
 WANT_COMPOSE=0
 NO_DOCKERFILE_2=0
+MULTI_STAGE=0
 _arg_index=0
 _expect_value=0
 for _arg in "$@"; do
@@ -62,6 +63,7 @@ for _arg in "$@"; do
         --compose) WANT_COMPOSE=1 ;;
         --all) WANT_ALL=1 ;;
         --fast) ;;
+        --multi-stage) MULTI_STAGE=1; export MULTI_STAGE ;;
         -*) ;;
         *) TARGET_DIR="$_arg"; TARGET_INDEX=$_arg_index ;;
     esac
@@ -217,6 +219,7 @@ if [ "$ROUTE" = "python" ]; then
             --init) _py_args+=("--init") ;;
             --compose) _py_args+=("--compose") ;;
             --fast) _py_args+=("--fast") ;;
+            --multi-stage) _py_args+=("--multi-stage") ;;
             --all) _py_args+=("--all") ;;
             --help|-h) _py_args+=("--help") ;;
             *) _py_args+=("$_arg") ;;

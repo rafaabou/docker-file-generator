@@ -157,6 +157,7 @@ backing_services:
 | `--dry-run` | Show what it would do, write nothing |
 | `--no-dockerfile-2` | Only Dockerfile-1 |
 | `--fast` | Skip docker/hadolint verification steps |
+| `--multi-stage` | Builder/runtime Dockerfile for generic single-stage projects (language targets are already multi-stage) |
 | `--init` | Write `dockerfile.conf` (PORT, HEALTH, …), edit and re-run |
 | `--config FILE` | Load a specific configuration file instead of `dockerfile.yaml` |
 | `--no-config` | Ignore every configuration file and use registry defaults |
@@ -225,7 +226,7 @@ hand-edit it.
 
 ```bash
 bash ./tests/bash/run-all.sh                  # 306 cases
-python3 -m pytest tests -q                              # 536 Python unit + parity tests
+python3 -m pytest tests -q                              # 539 Python unit + parity tests
 python3 -m pytest tests -q --cov=docker_file_generator --cov-fail-under=99  # 99% gate
 bash skills/dockerfile-generator/scripts/verify.sh      # Skill syntax + 352-case smoke suite
 bash tests/bash/sync-skill-vendor.sh --check  # Vendor parity

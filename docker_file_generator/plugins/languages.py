@@ -89,6 +89,7 @@ class GenerateRequest:
     check: bool = False
     init: bool = False
     all_apps: bool = False
+    multi_stage: bool = False
     # Resolved configuration overrides (only values the user actually set).
     images: dict[str, str] = field(default_factory=dict)
     backing: dict[str, str] = field(default_factory=dict)
@@ -704,6 +705,7 @@ def _options(request: GenerateRequest, root: Path):
         extra_directives=request.extra_directives,
         app_title=console.sanitize_title(root.name),
         image_tag=console.image_tag(root.name),
+        multi_stage=request.multi_stage,
     )
 
 

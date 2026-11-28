@@ -5,6 +5,7 @@ layout. New cases go in `tests/bash/run-all.sh`; when adding
 cases update all THREE count spots: this footer, the `create-dockerfile.sh`
 header, and the `run-all.sh` header.
 
+- Opt-in universal multi-stage (2026-11-28): `--multi-stage` turns the generic fallback into a builder/runtime Dockerfile in both the Python plugin and the Bash renderer; the 15 language targets already emit multi-stage images. Suite is 539 Python tests at 100% line coverage.
 - Full line coverage (2026-11-28): removed six unreachable fallback branches and added three helper-level tests, bringing the Python suite to 536 tests at 100% line coverage; the enforced gate stays at 99%.
 - Coverage gate raised to 99% (2026-11-27): added in-process CLI coverage plus module-focused tests for every renderer and plugin; the full suite now has 533 passing tests at 99.7% line coverage, and both `pyproject.toml` and CI enforce `fail_under = 99`.
 - CI and release hardening (2026-11-27): CI now installs from the committed `uv.lock` with `--locked`, runs a fast Bash smoke suite on pull requests, checks stable golden digests on every run, checks image tags and PDF drift on a schedule, and enforces 75% coverage; added Node and generic fallback tests, an architecture page and a release checklist.

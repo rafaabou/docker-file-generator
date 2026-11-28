@@ -133,19 +133,39 @@ def render_generic(facts: GenericFacts, root: Path, options: RenderOptions) -> R
             oci_title=sanitize(root.name),
             append_oci_no_entrypoint=not any(line.startswith("ENTRYPOINT ") for line in body),
         )
-    body = [
-        f"FROM {facts.alpine_image}",
-        "RUN apk add --no-cache tini wget ca-certificates",
-        "WORKDIR /app",
-        "COPY . .",
-        facts.chmod,
-        f"EXPOSE {facts.port}",
-        "RUN addgroup -S app && adduser -S app -G app",
-        "USER app",
-        health_block(facts.port, facts.health_path, facts.health_guessed, options.health_start),
-        'ENTRYPOINT ["/sbin/tini", "--"]',
-        facts.run_cmd,
-    ]
+    if options.multi_stage:
+        body = [
+            f"FROM {facts.alpine_image} AS builder",
+            "RUN apk add --no-cache build-base ca-certificates",
+            "WORKDIR /app",
+            "COPY . .",
+            facts.chmod,
+            "",
+            f"FROM {facts.alpine_image} AS runtime",
+            "RUN apk add --no-cache tini wget ca-certificates",
+            "WORKDIR /app",
+            "COPY --from=builder /app /app",
+            f"EXPOSE {facts.port}",
+            "RUN addgroup -S app && adduser -S app -G app",
+            "USER app",
+            health_block(facts.port, facts.health_path, facts.health_guessed, options.health_start),
+            'ENTRYPOINT ["/sbin/tini", "--"]',
+            facts.run_cmd,
+        ]
+    else:
+        body = [
+            f"FROM {facts.alpine_image}",
+            "RUN apk add --no-cache tini wget ca-certificates",
+            "WORKDIR /app",
+            "COPY . .",
+            facts.chmod,
+            f"EXPOSE {facts.port}",
+            "RUN addgroup -S app && adduser -S app -G app",
+            "USER app",
+            health_block(facts.port, facts.health_path, facts.health_guessed, options.health_start),
+            'ENTRYPOINT ["/sbin/tini", "--"]',
+            facts.run_cmd,
+        ]
     return finalize(
         body,
         GENERIC_DOCKERIGNORE,
