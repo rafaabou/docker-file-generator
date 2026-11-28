@@ -225,7 +225,7 @@ hand-edit it.
 
 ```bash
 bash ./tests/bash/run-all.sh                  # 306 cases
-python3 -m pytest tests -q                              # 533 Python unit + parity tests
+python3 -m pytest tests -q                              # 536 Python unit + parity tests
 python3 -m pytest tests -q --cov=docker_file_generator --cov-fail-under=99  # 99% gate
 bash skills/dockerfile-generator/scripts/verify.sh      # Skill syntax + 352-case smoke suite
 bash tests/bash/sync-skill-vendor.sh --check  # Vendor parity

@@ -144,10 +144,7 @@ def _detect_framework(root: Path) -> tuple[str, str]:
     if not hit:
         return "fastapi", "framework default (no framework marker found)"
     lowered = hit.lower()
-    for name in FRAMEWORKS:
-        if name in lowered:
-            return name, "framework marker in source"
-    return "fastapi", "framework default"
+    return next(name for name in FRAMEWORKS if name in lowered), "framework marker in source"
 
 
 def _detect_main_file(root: Path) -> str:

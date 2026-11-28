@@ -16,7 +16,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..detection.common import EXCLUDED_DIRS, detect_data_dirs
+from ..detection.common import EXCLUDED_DIRS
 from ..detection.python_lang import PythonFacts
 
 HEALTH_START_DEFAULT = "10s"
@@ -491,10 +491,4 @@ def render_python(project_dir: str | Path = ".", options: RenderOptions | None =
     root = Path(project_dir).resolve()
     facts = detect_python(root)
     opts = options or RenderOptions()
-    if not facts.volume_line:
-        facts.volume_line = ""
-    data_dirs = detect_data_dirs(root)
-    if data_dirs and not facts.volume_line:
-        joined = ",".join(f'"/app/{name}"' for name in data_dirs)
-        facts.volume_line = f"VOLUME [{joined}]"
     return build_dockerfile_1(facts, opts, root), facts

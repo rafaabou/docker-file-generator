@@ -162,14 +162,9 @@ def detect_csharp(project_dir: str | Path = ".", *, health_override: str | None 
         for pattern in CS_RESTORE_FILES:
             for path in sorted(root.glob(pattern)):
                 copy1 += f"COPY {path.name} ./\n"
-        if copy1:
-            facts.notes.append("[PASS] Multi-project dotnet: csproj-first copy (restore layer stays cached)")
-            facts.copy1 = copy1
-            facts.copy2 = "COPY . ."
-        else:
-            facts.notes.append("[PASS] Multi-project dotnet: full-context copy")
-            facts.copy1 = "COPY . ."
-            facts.copy2 = ""
+        facts.notes.append("[PASS] Multi-project dotnet: csproj-first copy (restore layer stays cached)")
+        facts.copy1 = copy1
+        facts.copy2 = "COPY . ."
     else:
         facts.copy1 = "COPY *.csproj ./"
         facts.copy2 = "COPY . ."

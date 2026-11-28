@@ -35,7 +35,7 @@ in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 | Check | What it protects |
 | --- | --- |
-| `pytest tests` | 533 tests: detection, rendering, configuration, docs, CLI parity; 99% coverage gate |
+| `pytest tests` | 536 tests: detection, rendering, configuration, docs, CLI parity; 99% coverage gate |
 | `tests/bash/run-all.sh` | The 306-case Bash compatibility suite |
 | `tests/bash/check-golden.sh` | Generated output against the stable golden manifest |
 | `skills/dockerfile-generator/scripts/verify.sh` | The portable Skill package and its vendor snapshot |

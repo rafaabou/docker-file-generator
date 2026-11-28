@@ -147,8 +147,6 @@ def env_block(public: list[str], secret: list[str], static: bool = False) -> str
         return ""
     if static:
         lines = [line for line in lines if not line.startswith("ENV ")]
-        if not lines:
-            return ""
         # The ENV line that followed the last ARG carried the block's trailing
         # newline; grep -v removed both, so the block ends without one.
         return "\n".join(lines)

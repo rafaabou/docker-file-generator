@@ -3,7 +3,7 @@
 # Supports: Python, Go, Node.js, Rust, Java, Ruby, C#, PHP, Kotlin, Swift, Scala, Elixir, Clojure, Haskell
 # Usage: ./create-dockerfile.sh [DIR] [--dry-run] [--no-dockerfile-2] [--all]
 #        [--init] [--compose] [--fast] [--check] [--help]
-# Tests: ./tests/bash/run-all.sh (306 cases); python3 -m pytest tests -q (533 cases, 99% coverage gate)
+# Tests: ./tests/bash/run-all.sh (306 cases); python3 -m pytest tests -q (536 cases, 99% coverage gate)
 #
 # This file only routes. The historical Bash renderer moved, unchanged, to
 # bash-renderer/create-dockerfile-legacy.sh and still owns every language that has no

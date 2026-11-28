@@ -682,8 +682,6 @@ class NodePlugin:
         options = _options(request, root)
         result = render_spa(facts, root, options)
         _emit_common_notes(emit, request, root, result, skip_registry=True)
-        if result.client_shape:
-            emit.append("[WARN] Client shape: no port/health detected - HEALTHCHECK + default VOLUME + drawer setup omitted (PORT=/HEALTH= forces server shape)")
         guessed = _apply_guesses(facts.guessed, request)
         # The SUMMARY shows the SPA framework (vite-spa/vue-spa), not empty.
         framework = facts.framework

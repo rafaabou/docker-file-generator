@@ -637,7 +637,7 @@ docker rm -f my-app
 ## 9. Run the regression tests
 
 Python-side tests (unit, CLI, detection parity, render parity, console parity,
-migration matrix, generated docs) — 533 tests:
+migration matrix, generated docs) — 536 tests:
 
 ```bash
 cd <path-to-docker-file-generator>
@@ -886,7 +886,7 @@ Before deployment:
 - Keep `COMPOSE_BIND=127.0.0.1` unless remote access is required.
 - Confirm the health route with `curl`.
 - Confirm the image runs as a non-root user.
-- Run the 306-case Bash suite and the 533-test Python suite (99% coverage gate).
+- Run the 306-case Bash suite and the 536-test Python suite (99% coverage gate).
 - Run `certify-all.sh` when changing templates.
 - Scan the final image with an approved vulnerability scanner.
 - Test migrations, backups, monitoring, rollback, and resource limits.

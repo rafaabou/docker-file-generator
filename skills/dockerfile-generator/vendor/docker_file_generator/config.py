@@ -163,8 +163,6 @@ def _coerce(item: Option, value: Any, path: Path, line: int | None, label: str) 
             value = str(value)
             if item.type in {"image", "image_version"} and (not value or any(char.isspace() for char in value)):
                 raise ValueError("image value must not be empty or contain whitespace")
-        else:
-            value = str(value)
     except (TypeError, ValueError) as exc:
         raise ConfigError(f"{label} for {item.key}: {exc}", path, line) from exc
     if item.type == "integer" and item.key.endswith(("port", "major", "version")):
