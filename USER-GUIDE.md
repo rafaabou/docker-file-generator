@@ -274,6 +274,41 @@ language targets already emit builder/runtime stages. `--compose`, `--check` and
 Python CLI declines those modes with exit code 20 instead of writing a partial
 result.
 
+### Multi-stage builds
+
+A multi-stage Dockerfile builds in one image and runs from a smaller second
+image. All 15 language targets already do this. For a project with no detected
+language (the generic fallback), opt in with `--multi-stage`:
+
+```bash
+bash ./create-dockerfile.sh /path/to/your/project --no-dockerfile-2 --fast --multi-stage
+```
+
+```bash
+python3 -m docker_file_generator generate /path/to/your/project --no-dockerfile-2 --multi-stage
+```
+
+The generated `Dockerfile-1` then has two `FROM` lines:
+
+```dockerfile
+FROM alpine:3.24.1 AS builder
+...
+FROM alpine:3.24.1 AS runtime
+COPY --from=builder /app /app
+...
+```
+
+Stage 1 sees the whole build context and installs build tools. Stage 2 copies
+the finished `/app` into a small runtime image with `tini`, `wget` and CA
+certificates. Your start command, port and healthcheck stay in the runtime
+stage. Without `--multi-stage`, the generic fallback writes a single-stage
+Dockerfile; existing language-target output is unchanged either way.
+
+The flag is inherited by `--all` and works alongside Bash-owned modes such as
+`--compose`. Because stage 2 copies `/app` from stage 1, keep secrets out of
+the build context: the generated `.dockerignore` already excludes `.env` and
+common secret files.
+
 ### Choosing between the wrapper and the CLI
 
 | Use the wrapper when | Use the Python CLI when |

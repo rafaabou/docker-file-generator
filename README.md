@@ -172,6 +172,24 @@ Full semantics and examples are in [USER-GUIDE.md](USER-GUIDE.md). Generated
 Compose files bind the app to `127.0.0.1` by default; set
 `COMPOSE_BIND=0.0.0.0` only when remote host access is intentional.
 
+## Multi-stage builds
+
+All 15 language targets already produce a builder stage and a smaller runtime
+stage. For a project with no detected language, add `--multi-stage` to get the
+same shape: the builder starts from the full source context, then a minimal
+runtime image copies `/app` from it and keeps only the tools needed to run.
+Without the flag, the generic fallback remains a single-stage image.
+
+```bash
+bash /path/to/docker-file-generator/create-dockerfile.sh /path/to/project --no-dockerfile-2 --fast --multi-stage
+python3 -m docker_file_generator generate /path/to/project --no-dockerfile-2 --multi-stage
+```
+
+The flag also works with Bash-owned modes such as `--compose` and `--all`.
+Keep secrets out of the build context: the generated `.dockerignore` excludes
+`.env` and common secret files, and `COPY --from=builder /app /app` copies
+everything that remains in `/app`.
+
 ## Requirements
 
 Generation and tests run offline. Image builds are offline only when base
