@@ -5,6 +5,7 @@ layout. New cases go in `tests/bash/run-all.sh`; when adding
 cases update all THREE count spots: this footer, the `create-dockerfile.sh`
 header, and the `run-all.sh` header.
 
+- bug-050 wave (2026-11-30, real-project and CI finds): the uv dependency layer uses `--no-install-project` so a project readme/src is not required before the source COPY; the Python `.dockerignore` keeps `README.md` and other Markdown files; toolchain-owned env vars (`RUSTC`, `RUSTDOC`, `RUSTFLAGS`, `RUSTUP_*`, `CARGO_*`, `OUT_DIR`) are never baked as empty `ENV`; the wrapper prefers `$WRAPPER_DIR/.venv/bin/python` because minimal CI PATHs hide `python3` and silently dropped `--config`; `CERTIFY_HTTP_HOST` publishes probe ports on `0.0.0.0` for dind/VM hosts; skill vendor re-synced. Counts unchanged: 539 Python / 306 Bash.
 - Opt-in universal multi-stage (2026-11-28): `--multi-stage` turns the generic fallback into a builder/runtime Dockerfile in both the Python plugin and the Bash renderer; the 15 language targets already emit multi-stage images. Suite is 539 Python tests at 100% line coverage.
 - Full line coverage (2026-11-28): removed six unreachable fallback branches and added three helper-level tests, bringing the Python suite to 536 tests at 100% line coverage; the enforced gate stays at 99%.
 - Coverage gate raised to 99% (2026-11-27): added in-process CLI coverage plus module-focused tests for every renderer and plugin; the full suite now has 533 passing tests at 99.7% line coverage, and both `pyproject.toml` and CI enforce `fail_under = 99`.
