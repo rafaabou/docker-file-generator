@@ -17,6 +17,13 @@ BUILD_TIMEOUT="${CERTIFY_BUILD_TIMEOUT:-3600}"
 GEN_TIMEOUT="${CERTIFY_GEN_TIMEOUT:-300}"
 CLI_TIMEOUT="${CERTIFY_CLI_TIMEOUT:-180}"
 HTTP_RETRIES="${CERTIFY_HTTP_RETRIES:-120}"
+# Probe host: loopback by default; set CERTIFY_HTTP_HOST when Docker runs inside
+# a VM or DinD and the published port is only reachable through another address.
+HTTP_HOST="${CERTIFY_HTTP_HOST:-127.0.0.1}"
+case "$HTTP_HOST" in
+    127.0.0.1|localhost|::1) PUBLISH_HOST="127.0.0.1" ;;
+    *) PUBLISH_HOST="0.0.0.0" ;;
+esac
 BUILD_FLAGS=()
 case "${CERTIFY_OFFLINE:-0}" in 1|true|yes) BUILD_FLAGS=(--network=none);; esac
 RUN_ID="${CERTIFY_RUN_ID:-$$}"
@@ -690,9 +697,9 @@ http_check() {
         if [ "$(docker inspect --format '{{.State.Running}}' "$container" 2>/dev/null || true)" != "true" ]; then
             return 1
         fi
-        if body="$(curl -fsS --max-time 5 "http://127.0.0.1:${host_port}/" 2>>"$log_file")" && [[ "$body" == *"$expected"* ]]; then
+        if body="$(curl -fsS --max-time 5 "http://${HTTP_HOST}:${host_port}/" 2>>"$log_file")" && [[ "$body" == *"$expected"* ]]; then
             printf 'root=%s\n' "$body" >> "$log_file"
-            if health="$(curl -fsS --max-time 5 "http://127.0.0.1:${host_port}/health" 2>>"$log_file")" && [[ "$health" == *ok* ]]; then
+            if health="$(curl -fsS --max-time 5 "http://${HTTP_HOST}:${host_port}/health" 2>>"$log_file")" && [[ "$health" == *ok* ]]; then
                 printf 'health=%s\n' "$health" >> "$log_file"
                 return 0
             fi
@@ -818,7 +825,7 @@ run_target() {
 
     if [ "$failed" -eq 0 ]; then
         if [ "$kind" = "http" ]; then
-            if docker run -d --name "$container" -p 127.0.0.1::8080 "$image" > "$dir/run.log" 2>&1; then
+            if docker run -d --name "$container" -p "${PUBLISH_HOST}::8080" "$image" > "$dir/run.log" 2>&1; then
                 sleep 1
                 if [ "$(docker inspect --format '{{.State.Running}}' "$container" 2>/dev/null || true)" = "true" ]; then
                     RUN_RESULT[$index]=PASS

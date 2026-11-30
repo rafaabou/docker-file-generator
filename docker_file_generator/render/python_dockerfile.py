@@ -36,7 +36,13 @@ SECRET_FLAG_IDS = {
     "settings.xml": "maven",
     ".bundle/config": "bundle",
 }
-ENV_NAME_DROP = {"PATH", "HOME", "USER", "PWD", "SHLVL", "LANG", "OLDPWD", "_", "HOSTNAME", "TERM", "PORT", "NODE_ENV"}
+# Toolchain-owned variables must never be baked in: `ENV RUSTC=` points cargo
+# at an empty compiler path, and `ENV OUT_DIR=` breaks build scripts.
+ENV_NAME_DROP = {
+    "PATH", "HOME", "USER", "PWD", "SHLVL", "LANG", "OLDPWD", "_", "HOSTNAME", "TERM", "PORT", "NODE_ENV",
+    "RUSTC", "RUSTDOC", "RUSTFLAGS", "RUSTC_BOOTSTRAP", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN",
+    "CARGO", "CARGO_HOME", "CARGO_TARGET_DIR", "CARGO_ENCODED_RUSTFLAGS", "OUT_DIR",
+}
 ENV_PUBLIC_PREFIX = re.compile(r"^(VITE_|NEXT_PUBLIC_|PUBLIC_|REACT_APP_|ARG_)", re.IGNORECASE)
 ENV_SECRET = re.compile(r"key|secret|token|password|credential|private|(^|_)url$|(^|_)dsn$|connection", re.IGNORECASE)
 ENV_INDEXED = re.compile(r"os\.environ\[['\"]([A-Za-z_][A-Za-z0-9_]*)['\"]\]")
@@ -46,8 +52,6 @@ ENV_MAX_PUBLIC = 10
 DOCKERIGNORE_BASE = """\
 .git
 .gitignore
-README.md
-*.md
 docs/
 tests/
 test/
@@ -234,7 +238,9 @@ def build_dockerfile_1(facts: PythonFacts, options: RenderOptions, root: Path) -
         uv_head = "COPY --from=ghcr.io/astral-sh/uv:0.6 /uv /uvx /bin/"
         if (root / "pyproject.toml").is_file():
             deps_copy = "COPY pyproject.toml uv.lock ./"
-            deps_run = "RUN uv sync --frozen --no-dev --no-cache"
+            # --no-install-project: the project's own readme/src are not in this
+            # layer yet; the post-COPY sync installs it.
+            deps_run = "RUN uv sync --frozen --no-dev --no-cache --no-install-project"
         else:
             warnings.append("uv.lock without pyproject.toml - uv sync needs the project file; runtime image only")
             deps_run = "RUN echo 'WARNING: no pyproject.toml - add it or a requirements file for real deps' >&2"

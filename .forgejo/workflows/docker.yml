@@ -1,0 +1,49 @@
+name: Docker certification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  certify:
+    runs-on: docker
+    timeout-minutes: 180
+    container:
+      image: python:3.12-slim
+    env:
+      FORGEJO_TOKEN: ${{ secrets.FORGEJOTOKEN }}
+      CERTIFY_HTTP_HOST: dind.docker.internal
+      DOCKER_HOST: tcp://dind.docker.internal:2375
+    steps:
+      - name: Checkout
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates
+          printf 'machine forgejo login x-access-token password %s\n' "$FORGEJO_TOKEN" > "$HOME/.netrc"
+          chmod 600 "$HOME/.netrc"
+          git clone --depth 1 http://forgejo:3000/localadmin/docker-file-generator.git "$GITHUB_WORKSPACE/repo"
+      - name: Install Docker client
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends curl ca-certificates
+          curl -fsSL -o /tmp/docker.tgz https://download.docker.com/linux/static/stable/x86_64/docker-27.5.1.tgz
+          printf '%s  /tmp/docker.tgz\n' 4f798b3ee1e0140eab5bf30b0edc4e84f4cdb53255a429dc3bbae9524845d640 | sha256sum -c -
+          tar -xzf /tmp/docker.tgz -C /tmp
+          install -m 0755 /tmp/docker/docker /usr/local/bin/docker
+          docker info >/dev/null
+      - name: Install Python environment
+        run: |
+          cd "$GITHUB_WORKSPACE/repo"
+          python -m pip install --upgrade pip uv
+          uv sync --locked --extra dev
+          uv pip install --system -e .
+      - name: Run Bash test suite
+        run: |
+          cd "$GITHUB_WORKSPACE/repo"
+          uv run --no-sync bash tests/bash/run-all.sh
+      - name: Certify all 15 targets
+        run: |
+          cd "$GITHUB_WORKSPACE/repo"
+          uv run --no-sync bash tests/bash/certify-all.sh

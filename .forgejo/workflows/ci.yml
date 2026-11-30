@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: docker
+    timeout-minutes: 60
+    container:
+      image: python:3.12-slim
+    env:
+      FORGEJO_TOKEN: ${{ secrets.FORGEJOTOKEN }}
+    steps:
+      - name: Checkout
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates
+          printf 'machine forgejo login x-access-token password %s\n' "$FORGEJO_TOKEN" > "$HOME/.netrc"
+          chmod 600 "$HOME/.netrc"
+          git clone --depth 1 http://forgejo:3000/localadmin/docker-file-generator.git "$GITHUB_WORKSPACE/repo"
+      - name: Run Python tests with coverage
+        run: |
+          cd "$GITHUB_WORKSPACE/repo"
+          python -m pip install --upgrade pip uv
+          uv sync --locked --extra dev
+          uv pip install --system -e .
+          uv run --no-sync python -m pytest tests -q --cov=docker_file_generator --cov-report=term-missing --cov-fail-under=99

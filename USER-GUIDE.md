@@ -780,6 +780,16 @@ Use a different generator copy:
 CERTIFY_GENERATOR=/path/to/create-dockerfile.sh bash ./tests/bash/certify-all.sh
 ```
 
+Probe the published container through a host address other than loopback (for
+example when Docker runs inside a VM or DinD):
+
+```bash
+CERTIFY_HTTP_HOST=192.168.121.43 bash ./tests/bash/certify-all.sh
+```
+
+The default probe host is `127.0.0.1`; the script publishes container ports on
+`0.0.0.0` whenever `CERTIFY_HTTP_HOST` is not a loopback address.
+
 The certification result is a matrix with these columns:
 
 ```text

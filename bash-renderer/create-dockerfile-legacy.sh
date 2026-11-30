@@ -748,7 +748,11 @@ $(grep -rhoE "\\\$_ENV\[['\"][A-Za-z_][A-Za-z0-9_]*['\"]\]" --include="*.php" $_
             ;;
         *) return 0 ;;
     esac
-    _names=$(printf '%s\n' "$_raw" | grep -v '^$' | sort -u | grep -v -x -e PATH -e HOME -e USER -e PWD -e SHLVL -e LANG -e OLDPWD -e _ -e HOSTNAME -e TERM -e PORT -e NODE_ENV || true)
+    # Toolchain-owned variables must never be baked in: ENV RUSTC= / ENV
+    # OUT_DIR= break cargo and build scripts.
+    _names=$(printf '%s\n' "$_raw" | grep -v '^$' | sort -u | grep -v -x -e PATH -e HOME -e USER -e PWD -e SHLVL -e LANG -e OLDPWD -e _ -e HOSTNAME -e TERM -e PORT -e NODE_ENV \
+        -e RUSTC -e RUSTDOC -e RUSTFLAGS -e RUSTC_BOOTSTRAP -e RUSTUP_HOME -e RUSTUP_TOOLCHAIN \
+        -e CARGO -e CARGO_HOME -e CARGO_TARGET_DIR -e CARGO_ENCODED_RUSTFLAGS -e OUT_DIR || true)
     [ -z "$_names" ] && return 0
     _total=$(printf '%s\n' "$_names" | grep -cve '^$' || true)
     [ -z "$_total" ] && _total=0
@@ -1382,7 +1386,7 @@ detect_python() {
             PY_UV_HEAD="COPY --from=ghcr.io/astral-sh/uv:0.6 /uv /uvx /bin/"
             if [ -f "pyproject.toml" ]; then
                 PY_DEPS_COPY="COPY pyproject.toml uv.lock ./"
-                PY_DEPS_RUN="RUN uv sync --frozen --no-dev --no-cache"
+                PY_DEPS_RUN="RUN uv sync --frozen --no-dev --no-cache --no-install-project"
                 PY_VENV_ENV='ENV PATH="/app/.venv/bin:$PATH"'
             else
                 # uv sync needs the project file (bug-049 audit): a lone
@@ -1643,8 +1647,6 @@ EOF
     cat > .dockerignore-1 << 'DOCKERIGNORE_EOF'
 .git
 .gitignore
-README.md
-*.md
 docs/
 tests/
 test/
