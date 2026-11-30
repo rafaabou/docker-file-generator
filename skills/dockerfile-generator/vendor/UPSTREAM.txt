@@ -3,8 +3,8 @@ Docker File Generator runtime snapshot
 
 Source:  https://github.com/rafaabou/docker-file-generator
 Version: 0.1.0
-Snapshot: 2026-11-28
-Content-SHA256: 53196c443bd5e2b9a7f65571fbca2b55e991024ee8be7746163c1b9904a96f1b
+Snapshot: 2026-11-30
+Content-SHA256: a57b8a6ac0f0a1711faf178e1b540f0b133cd620bec42134d4ddfb35ee1ee779
 
 Included from upstream:
 

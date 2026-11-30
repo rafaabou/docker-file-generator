@@ -238,6 +238,8 @@ def build_dockerfile_1(facts: PythonFacts, options: RenderOptions, root: Path) -
         uv_head = "COPY --from=ghcr.io/astral-sh/uv:0.6 /uv /uvx /bin/"
         if (root / "pyproject.toml").is_file():
             deps_copy = "COPY pyproject.toml uv.lock ./"
+            # --no-install-project: the project's own readme/src are not in this
+            # layer yet; the post-COPY sync installs it.
             deps_run = "RUN uv sync --frozen --no-dev --no-cache --no-install-project"
         else:
             warnings.append("uv.lock without pyproject.toml - uv sync needs the project file; runtime image only")
