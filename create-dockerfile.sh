@@ -33,6 +33,12 @@ case "${BASH_SOURCE[0]}" in /*) WRAPPER="${BASH_SOURCE[0]}";; *) WRAPPER="$PWD/$
 WRAPPER_DIR="$(cd "$(dirname "$WRAPPER")" && pwd)"
 LEGACY="$WRAPPER_DIR/bash-renderer/create-dockerfile-legacy.sh"
 PYTHON_ROOT="$WRAPPER_DIR"
+# Prefer the project virtualenv: minimal PATHs (CI containers, restricted
+# shells) often do not expose python3 even though the dependencies are installed.
+PYTHON_BIN="python3"
+if [ -x "$PYTHON_ROOT/.venv/bin/python" ]; then
+    PYTHON_BIN="$PYTHON_ROOT/.venv/bin/python"
+fi
 
 # Last positional argument is the project directory; flags and the values of
 # --config/--explain are passed through.
@@ -185,11 +191,11 @@ fi
 router() {
     # Prints "python" or "legacy"; any failure prints "legacy".
     local out
-    if ! command -v python3 >/dev/null 2>&1; then
+    if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
         echo "legacy"
         return 0
     fi
-    if out="$(cd "$PROJECT_DIR" 2>/dev/null && PYTHONPATH="$PYTHON_ROOT" python3 -m docker_file_generator route 2>/dev/null)"; then
+    if out="$(cd "$PROJECT_DIR" 2>/dev/null && PYTHONPATH="$PYTHON_ROOT" "$PYTHON_BIN" -m docker_file_generator route 2>/dev/null)"; then
         case "$out" in
             python) echo "python" ;;
             *) echo "legacy" ;;
@@ -228,7 +234,7 @@ if [ "$ROUTE" = "python" ]; then
     # `|| _py_rc=$?` instead of a bare call: under `set -e` a failing compound
     # command would exit the wrapper before the fallback could run.
     _py_rc=0
-    ( cd "$PROJECT_DIR" && PYTHONPATH="$PYTHON_ROOT" python3 -m docker_file_generator generate "${_py_args[@]}" ) || _py_rc=$?
+    ( cd "$PROJECT_DIR" && PYTHONPATH="$PYTHON_ROOT" "$PYTHON_BIN" -m docker_file_generator generate "${_py_args[@]}" ) || _py_rc=$?
     if [ "$_py_rc" != "20" ]; then
         exit "$_py_rc"
     fi
