@@ -41,12 +41,13 @@ bash /path/to/docker-file-generator/create-dockerfile.sh --help
 | `docker_file_generator/` | Python runtime | Detection, config resolution, registry, plugins, renderers, Click CLI |
 | `bash-renderer/create-dockerfile-legacy.sh` | Bash compatibility renderer | Dockerfile-2, `--compose`, `--check`, `--all`, `--help` |
 | `config/defaults.yaml` | Generated global defaults | Registry-derived defaults; regenerate, do not hand-edit |
-| `docs/` | Reader documentation and generated reference | `GETTING-STARTED.md`, `CONFIGURATION.md`, `RESOLVED-EXAMPLE.json`, PDF build |
+| `docs/` | Reader documentation and generated reference | `GETTING-STARTED.md`, `ARCHITECTURE.md`, `CONFIGURATION.md`, `RELEASING.md`, `RESOLVED-EXAMPLE.json`, PDF build |
 | `docs/languages/*-docker-guide/` | Per-language guides | Worked Dockerfiles, error catalog, `.dockerignore`, verification checklist (Markdown, LaTeX, PDF) |
 | `tests/` | Python test suite | Unit, documentation, parity and generated-doc tests |
 | `tests/bash/` | Bash test and release harness | 306-case suite, certification, golden corpus, skill vendor sync |
 | `skills/dockerfile-generator/` | Portable Agent Skill package v1.2.0 | Installer, adapters, references, smoke suite, generated `vendor/` snapshot |
-| `.github/workflows/ci.yml` | Continuous integration | Lint, unit tests, coverage, skill checks, secret scanning, package smoke tests |
+| `.forgejo/workflows/` | Self-hosted Forgejo CI | Python tests with coverage on push; Bash suite and 15-target certification on manual dispatch |
+| `.github/workflows/` | GitHub workflows | Mirrored lint, test, coverage, skill, secret-scan and package checks; tag-triggered release publishing |
 
 The root tree is authoritative. `skills/dockerfile-generator/vendor/` is a
 generated snapshot of the root runtime and must never be edited directly.
@@ -254,10 +255,10 @@ E2E=1  bash ./tests/bash/run-all.sh           # + build and run 5 images
 
 On failure the temporary workspace path is printed and kept for debugging; on
 success it is cleaned and `ALL TESTS OK` is printed. Set
-`KEEP_FIXTURES=/tmp/fixtures` to keep a successful workspace. CI runs lint,
-unit tests, coverage, skill verification, vendor parity, secret scanning and
-package smoke tests on every push and pull request; the full 306-case suite
-runs weekly and on manual dispatch.
+`KEEP_FIXTURES=/tmp/fixtures` to keep a successful workspace. The CI workflows
+run lint, unit tests, coverage, skill verification, vendor parity, secret
+scanning and package smoke tests. The full 306-case suite runs weekly and on
+manual dispatch, and the Docker certification workflow is manual.
 
 ## Certification
 

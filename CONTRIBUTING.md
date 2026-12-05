@@ -27,6 +27,7 @@ the full verification and certification runs.
 | Dockerfile-2, Compose, `--all`, `--check` | `bash-renderer/create-dockerfile-legacy.sh` | The wrapper's compatibility behavior |
 | User documentation | `README.md`, `USER-GUIDE.md`, `docs/GETTING-STARTED.md`, `docs/languages/*-docker-guide/` | `USER-GUIDE.pdf` by hand |
 | Skill packaging | `skills/dockerfile-generator/` (not `vendor/`) | Generated vendor snapshot |
+| CI workflows | `.forgejo/workflows/`, `.github/workflows/` | Generated docs, configuration or vendor snapshots |
 
 Generated files come from the root tree and must be regenerated, not patched:
 
