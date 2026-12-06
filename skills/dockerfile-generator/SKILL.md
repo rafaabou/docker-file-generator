@@ -14,8 +14,8 @@ metadata:
 
 Generate Dockerfiles from the project itself, not from a blank template. The
 bundled runtime detects the language, framework, package manager, port, and
-health endpoint, then writes a `Dockerfile-1` (multi-stage for most targets) and,
-where supported, a release-asset `Dockerfile-2`, plus the matching
+health endpoint, then writes a `Dockerfile` (multi-stage for most targets) and,
+where supported, a release-asset `Dockerfile.release`, plus the matching
 `.dockerignore` files.
 
 ## When to use
@@ -26,7 +26,7 @@ Use this skill when the user asks to:
 - create or refresh a production multi-stage build
 - generate `compose.yaml` for an app and its backing services
 - add Dockerfiles to a monorepo
-- check whether an existing `Dockerfile-1` still matches the project
+- check whether an existing `Dockerfile` still matches the project
 - work with Python, Go, Node.js/SPA, Rust, Java, Kotlin, Ruby, C#, PHP,
   Swift, Scala, Elixir, Clojure, or Haskell
 
@@ -44,21 +44,21 @@ SKILL_DIR=/path/to/dockerfile-generator
 # Preview, write nothing
 bash "$SKILL_DIR/scripts/generate.sh" --project /path/to/app --dry-run
 
-# Generate Dockerfile-1 only, skipping Docker/hadolint verification
+# Generate Dockerfile only, skipping Docker/hadolint verification
 bash "$SKILL_DIR/scripts/generate.sh" --project /path/to/app \
   --no-dockerfile-2 --fast
 
-# Full default run (may also write Dockerfile-2)
+# Full default run (may also write Dockerfile.release)
 bash "$SKILL_DIR/scripts/generate.sh" --project /path/to/app
 ```
 
-- `--no-dockerfile-2` writes only Dockerfile-1 and its `.dockerignore`.
+- `--no-dockerfile-2` writes only Dockerfile and its `.dockerignore`.
 - `--fast` skips Docker build and hadolint checks. Use it when Docker is
   unavailable or the user only wants files.
 - Without `--fast`, the generator may run Docker/hadolint verification. That is
   slower and requires those tools.
-- Without `--no-dockerfile-2`, the generator may also write Dockerfile-2 and
-  `.dockerignore-2`.
+- Without `--no-dockerfile-2`, the generator may also write Dockerfile.release and
+  `Dockerfile.release.dockerignore`.
 
 The wrapper prints the resolved project path and the runtime it is using, then
 propagates the generator's exit code. A nonzero exit means generation or
@@ -69,11 +69,11 @@ verification failed; read stderr before retrying.
 | Goal | Command (after `--project /path/to/app`) |
 | --- | --- |
 | Preview without writing | `--dry-run` |
-| Dockerfile-1 only | `--no-dockerfile-2 --fast` |
+| Dockerfile only | `--no-dockerfile-2 --fast` |
 | Full generated output | no extra flags |
 | Also write `compose.yaml` | `--compose` |
 | Monorepo, one app at a time | `--all` |
-| Verify Dockerfile-1 matches detection | `--check` |
+| Verify Dockerfile matches detection | `--check` |
 | Refuse to overwrite existing output | `--no-clobber` |
 | Skip the automatic backup copy | `--no-backup` |
 | Create a starter `dockerfile.conf` | `--init` |
@@ -91,7 +91,7 @@ one positional project directory; use `--project` for clarity.
 ### Backups and overwrite safety
 
 Before overwriting generated files, the wrapper copies the existing
-`Dockerfile-1`, `Dockerfile-2`, `.dockerignore*`, and `compose.yaml` to a
+`Dockerfile`, `Dockerfile.release`, `.dockerignore*`, and `compose.yaml` to a
 per-project state directory:
 
 ```text
@@ -129,16 +129,16 @@ Other supported variables include `EXTRA_COPY`, `EXTRA_RUN`,
 
 A successful run normally writes:
 
-- `Dockerfile-1` - builds from the project source
-- `Dockerfile-2` - installs from a release/package registry, when supported
-- `.dockerignore` or `.dockerignore-1` / `.dockerignore-2`
+- `Dockerfile` - builds from the project source
+- `Dockerfile.release` - installs from a release/package registry, when supported
+- `.dockerignore` or `.dockerignore` / `Dockerfile.release.dockerignore`
 - `compose.yaml` only when `--compose` is used
 
 In monorepo mode (`--all`), output is prefixed per application, for example
-`frontend.Dockerfile-1` and `frontend.dockerignore-1`. Build it with:
+`frontend.Dockerfile` and `frontend.dockerignore`. Build it with:
 
 ```bash
-docker build -f frontend.Dockerfile-1 -t frontend:1 .
+docker build -f frontend.Dockerfile -t frontend:1 .
 ```
 
 After generation:
@@ -146,26 +146,26 @@ After generation:
 1. Inspect the files and confirm the base image, build stages, exposed port,
    health check, and runtime user are appropriate.
 2. Check the printed `backup:` path when an existing file was replaced.
-3. Run `hadolint Dockerfile-1` if hadolint is available.
+3. Run `hadolint Dockerfile` if hadolint is available.
 4. Run the project's build or tests when the environment allows it.
-5. Use `--check` to confirm Dockerfile-1 still matches current detection.
+5. Use `--check` to confirm Dockerfile still matches current detection.
 
 `--check` has deliberate limits:
 
 - It compares selected instruction groups (`FROM`, `EXPOSE`, `HEALTHCHECK`,
   `ENTRYPOINT`, `CMD`, `USER`, `STOPSIGNAL`, `LABEL`, `VOLUME`, `ARG`, `ENV`,
-  and `RUN`), OCI `LABEL` continuation lines, `.dockerignore-1`, and any
-  existing `Dockerfile-2` / `.dockerignore-2`. It ignores `COPY`, `WORKDIR`, and
+  and `RUN`), OCI `LABEL` continuation lines, `.dockerignore`, and any
+  existing `Dockerfile.release` / `Dockerfile.release.dockerignore`. It ignores `COPY`, `WORKDIR`, and
   comments.
 - Exit `0` means no drift, exit `1` means real drift, and exit `2` means there
-  is no `Dockerfile-1` baseline yet. Run once without `--check` first.
+  is no `Dockerfile` baseline yet. Run once without `--check` first.
 - It is a detection consistency check, not a linter or a full content diff. Use
   `git diff`, hadolint, and the project's tests for a full review.
 
 ## Safety rules for the agent
 
 - Run `git status` and `--dry-run` before generating in a repository that may
-  already contain `Dockerfile-1`, `Dockerfile-2`, `.dockerignore*`, or
+  already contain `Dockerfile`, `Dockerfile.release`, `.dockerignore*`, or
   `compose.yaml`. The generator can overwrite generated paths, although the
   wrapper backs them up by default.
 - Do not silently overwrite a user's hand-written Dockerfile. If one exists,
@@ -203,12 +203,12 @@ For tools that do not load `SKILL.md`, use `adapters/AGENTS.md` (generic),
 - **Wrong language detected** - add the expected marker file (for example
   `go.mod` or `requirements.txt`) or use a `dockerfile.yaml` override; run
   `--dry-run` to inspect detection before writing.
-- **Dockerfile-2 missing** - not every language/target supports it; run
-  `--no-dockerfile-2` if Dockerfile-1 is all that is needed.
+- **Dockerfile.release missing** - not every language/target supports it; run
+  `--no-dockerfile-2` if Dockerfile is all that is needed.
 - **Path with spaces** - quote the path; the wrapper handles spaces.
-- **`--check` exits 2** - there is no `Dockerfile-1` baseline yet. Generate
+- **`--check` exits 2** - there is no `Dockerfile` baseline yet. Generate
   once without `--check`, then rerun the check.
-- **`--check` reports drift** - the existing Dockerfile-1 no longer matches
+- **`--check` reports drift** - the existing Dockerfile no longer matches
   detection. Review the diff and regenerate, or keep the hand-written file and
   document why.
 - **Need the previous generated files** - restore them from the `backup:` path

@@ -35,6 +35,8 @@ coverage.xml
 *.pre-refresh
 *.precheck
 *.predry
+*.pre-dfg
+*.pre-dfg.*
 
 # Harness lock file (recreated by flock)
 tests/bash/.run-all.lock

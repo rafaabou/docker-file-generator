@@ -203,6 +203,8 @@ GEN_ALL=0
 INIT_MODE=0
 WANT_COMPOSE=0
 CHECK_MODE=0
+FORCE=0
+LEGACY_NAMES=0
 TARGET_DIR=""
 for _arg in "$@"; do
     case "$_arg" in
@@ -210,13 +212,14 @@ for _arg in "$@"; do
              echo "Usage: create-dockerfile.sh [OPTIONS] [DIR]"
              echo "$PROJECT_SUBTITLE"
              echo ""
-             echo "Generate production Dockerfile-1 (+ Dockerfile-2, .dockerignore-1/2)."
+             echo "Generate production Dockerfile (+ Dockerfile.release, .dockerignore,"
+            echo "Dockerfile.release.dockerignore)."
             echo ""
             echo "Options:"
             echo "  --help              Show this help"
             echo "  --dry-run           Detect + show output, write no files"
             echo "  --no-dockerfile-2   Skip GitHub Release download variant"
-            echo "  --all               Monorepo: one Dockerfile-1 per app"
+            echo "  --all               Monorepo: one Dockerfile per app"
             echo "  --init              Write dockerfile.conf from detection"
             echo "  --compose           Also write compose.yaml (app + detected backing"
             echo "                      services: postgres/mysql/mariadb/redis/mongo/rabbitmq/"
@@ -224,7 +227,9 @@ for _arg in "$@"; do
             echo "                      memcached/mssql - health-gated depends_on)"
             echo "  --fast              Skip docker/hadolint checks (tests, saves Hub quota)"
             echo "  --multi-stage       Builder/runtime Dockerfile for single-stage projects"
-            echo "  --check             Verify Dockerfile-1 matches detection (no writes, exit 1 on drift)"
+            echo "  --check             Verify Dockerfile matches detection (no writes, exit 1 on drift)"
+            echo "  --force             Back up an existing Dockerfile/.dockerignore, then overwrite"
+            echo "  --legacy-names      Also write deprecated Dockerfile-1/.dockerignore-1 names"
             echo ""
             echo "Env: PORT=8080 HEALTH=/ping STOPSIGNAL=SIGTERM COMPOSE_BIND=127.0.0.1 (override detection)"
             echo "File: dockerfile.conf with PORT= / HEALTH= / STOPSIGNAL= lines (same effect)"
@@ -250,6 +255,8 @@ for _arg in "$@"; do
         --compose) WANT_COMPOSE=1 ;;
         --fast) SKIP_CHECKS=1 ;;
         --multi-stage) MULTI_STAGE=1 ;;
+        --force) FORCE=1 ;;
+        --legacy-names) LEGACY_NAMES=1 ;;
         *) TARGET_DIR="$_arg" ;;
     esac
 done
@@ -360,20 +367,20 @@ fi
 # exactly that file (never a pre-existing user .env).
 ENV_CREATED=0
 dry_cleanup() {
-    rm -f Dockerfile-1 Dockerfile-2 .dockerignore-1 .dockerignore-2 .dockerignore .dockerignore.bak compose.yaml
+    rm -f Dockerfile Dockerfile.release .dockerignore Dockerfile.release.dockerignore .dockerignore.bak compose.yaml
     if [ "${ENV_CREATED:-0}" = "1" ]; then rm -f .env; fi
-    for _f in Dockerfile-1 Dockerfile-2 .dockerignore-1 .dockerignore-2 .dockerignore .dockerignore.bak compose.yaml; do
+    for _f in Dockerfile Dockerfile.release .dockerignore Dockerfile.release.dockerignore .dockerignore.bak compose.yaml; do
         if [ -f "${_f}.predry" ]; then mv -f "${_f}.predry" "$_f"; fi
     done
 }
 if [ "$DRY_RUN" = "1" ]; then
-    for _f in Dockerfile-1 Dockerfile-2 .dockerignore-1 .dockerignore-2 .dockerignore .dockerignore.bak compose.yaml; do
+    for _f in Dockerfile Dockerfile.release .dockerignore Dockerfile.release.dockerignore .dockerignore.bak compose.yaml; do
         if [ -f "$_f" ]; then cp -f "$_f" "${_f}.predry"; fi
     done
     trap dry_cleanup EXIT INT TERM
     echo "(dry-run: files will be removed after preview)"
 fi
-# --check: verify Dockerfile-1 against fresh detection, write nothing.
+# --check: verify Dockerfile against fresh detection, write nothing.
 # D1 only (skips the D2 download variant + compose + interactive git prompt).
 check_restore() {
     # Idempotent (bug-051): an EXIT trap plus the explicit finalize call must
@@ -381,20 +388,20 @@ check_restore() {
     # left and DELETE the user's real outputs.
     if [ "${_restored:-0}" = "1" ]; then return 0; fi
     _restored=1
-    for _f in "$_base1" Dockerfile-2 .dockerignore-1 .dockerignore-2 .dockerignore compose.yaml; do
+    for _f in "$_base1" Dockerfile.release .dockerignore Dockerfile.release.dockerignore compose.yaml; do
         if [ -f "${_f}.precheck" ]; then mv -f "${_f}.precheck" "$_f"; else rm -f "$_f"; fi
     done
     if [ "$_had_bak" = "0" ]; then rm -f .dockerignore.bak; fi
 }
-# Baseline for Dockerfile-1: --all moves child outputs to the parent as
-# <app>.Dockerfile-1, so a child check reads the parent file via CHECK_BASE.
-_base1="${CHECK_BASE:-Dockerfile-1}"
+# Baseline for Dockerfile: --all moves child outputs to the parent as
+# <app>.Dockerfile, so a child check reads the parent file via CHECK_BASE.
+_base1="${CHECK_BASE:-Dockerfile}"
 if [ "$CHECK_MODE" = "1" ]; then
     # bug-051: only force-skip D2 when the project ships no D2 artifacts to
     # compare. With a baseline present, D2 regenerates below and is diffed too.
-    if [ ! -f Dockerfile-2 ] && [ ! -f .dockerignore-2 ]; then SKIP_D2=1; fi
+    if [ ! -f Dockerfile.release ] && [ ! -f Dockerfile.release.dockerignore ]; then SKIP_D2=1; fi
     WANT_COMPOSE=0
-    for _f in "$_base1" Dockerfile-2 .dockerignore-1 .dockerignore-2 .dockerignore compose.yaml; do
+    for _f in "$_base1" Dockerfile.release .dockerignore Dockerfile.release.dockerignore compose.yaml; do
         if [ -f "$_f" ]; then cp -f "$_f" "${_f}.precheck"; fi
     done
     _had_bak=0
@@ -402,6 +409,43 @@ if [ "$CHECK_MODE" = "1" ]; then
     # Abort paths (SIGINT, early exit) must still restore the user's files.
     trap 'check_restore' EXIT
     echo "(check mode: verifying $_base1, files restored afterwards)"
+fi
+
+# ---------- generated outputs: marker and collision handling ----------
+GENERATED_MARKER="# Generated by docker-file-generator"
+generated_file() {
+    head -n 1 "$1" 2>/dev/null | grep -qxF "$GENERATED_MARKER"
+}
+stamp_generated() {
+    for _sf in "$@"; do
+        [ -f "$_sf" ] || continue
+        generated_file "$_sf" && continue
+        { printf '%s\n' "$GENERATED_MARKER"; cat "$_sf"; } > "${_sf}.stamp.$$" &&
+            mv -f "${_sf}.stamp.$$" "$_sf"
+    done
+}
+protect_output() {
+    local _pf="$1" _pb
+    [ -f "$_pf" ] || return 0
+    generated_file "$_pf" && return 0
+    if [ "$FORCE" = "1" ]; then
+        _pb="${_pf}.pre-dfg"
+        [ -e "$_pb" ] && _pb="${_pb}.$(date +%s)"
+        mv -f "$_pf" "$_pb"
+        echo "Backed up existing $_pf to $_pb"
+        return 0
+    fi
+    echo "ERROR: $_pf already exists and was not generated by docker-file-generator." >&2
+    echo "Move it aside, or re-run with --force to back it up to ${_pf}.pre-dfg." >&2
+    exit 1
+}
+if [ "$DRY_RUN" != "1" ] && [ "$CHECK_MODE" != "1" ]; then
+    protect_output Dockerfile
+    protect_output .dockerignore
+    if [ "$LEGACY_NAMES" = "1" ]; then
+        protect_output Dockerfile-1
+        protect_output .dockerignore-1
+    fi
 fi
 # OCI labels: stable repo facts for every D1 image (unknown outside git)
 APP_TITLE=$(basename "$(pwd)" | tr -cd 'A-Za-z0-9._-')
@@ -548,13 +592,13 @@ if [ "$GEN_ALL" = "1" ]; then
                 _child_fail=0
                 # _child_args holds flags - splitting is intentional
                 # shellcheck disable=SC2086
-                ( cd "$_dir" && CHECK_BASE="../${_dir}.Dockerfile-1" </dev/null bash "$_self" $_child_args > "../${_dir}.gen.log" 2>&1 ) || { _child_fail=1; echo "[WARN] $_dir failed/drifted, see ${_dir}.gen.log"; }
+                ( cd "$_dir" && CHECK_BASE="../${_dir}.Dockerfile" </dev/null bash "$_self" $_child_args > "../${_dir}.gen.log" 2>&1 ) || { _child_fail=1; echo "[WARN] $_dir failed/drifted, see ${_dir}.gen.log"; }
                 if [ "$CHECK_MODE" = "1" ]; then
                     # Check mode restores the child's own files: nothing to move.
                     _mono_drift=$((_mono_drift+_child_fail))
                     continue
                 fi
-                for _f in Dockerfile-1 Dockerfile-2 .dockerignore-1 .dockerignore-2; do
+                for _f in Dockerfile Dockerfile.release .dockerignore Dockerfile.release.dockerignore; do
                     case "$_f" in .*) _out="./${_dir}${_f}";; *) _out="./${_dir}.${_f}";; esac
                     if [ -f "${_dir}/${_f}" ]; then mv -f "${_dir}/${_f}" "$_out"; fi
                 done
@@ -574,7 +618,7 @@ if [ "$GEN_ALL" = "1" ]; then
                     exit 1
                 fi
             fi
-            echo "Wrote: <app>.Dockerfile-1 (+ <app>.dockerignore-1) per app."
+            echo "Wrote: <app>.Dockerfile (+ <app>.dockerignore) per app."
             exit 0
         fi
         echo "Run the script inside ONE app, for example:"
@@ -584,7 +628,7 @@ if [ "$GEN_ALL" = "1" ]; then
             echo "  ./create-dockerfile.sh ./$_dir"
             break
         done
-        echo "Or run with --all to generate one Dockerfile-1 per app."
+        echo "Or run with --all to generate one Dockerfile per app."
         exit 0
     fi
     echo "[WARN] Language not detected - using generic fallback."
@@ -1211,16 +1255,16 @@ detect_github_repo() {
         fi
     fi
     
-    # Method 3: Prompt user (non-interactive safe: EOF skips Dockerfile-2)
+    # Method 3: Prompt user (non-interactive safe: EOF skips Dockerfile.release)
     if [ -z "$GITHUB_REPO" ]; then
         if [ "$CHECK_MODE" = "1" ]; then
             # Never block a --check run on stdin: leave the repo empty so D2
-            # simply does not regenerate (Dockerfile-2 compare stays as-is).
-            echo "(check mode: no GitHub repo source - Dockerfile-2 not re-verified)"
+            # simply does not regenerate (Dockerfile.release compare stays as-is).
+            echo "(check mode: no GitHub repo source - Dockerfile.release not re-verified)"
         else
             echo ""
             echo "GitHub repository not auto-detected."
-            echo "Enter GitHub repo (owner/repo) or press Enter to skip Dockerfile-2:"
+            echo "Enter GitHub repo (owner/repo) or press Enter to skip Dockerfile.release:"
             read -r GITHUB_REPO || true
         fi
     fi
@@ -1234,7 +1278,7 @@ detect_github_repo() {
         esac
         echo "[PASS] GitHub repo: $GITHUB_REPO"
         if [ -z "${D2_ASSET_SHA_URL:-}" ]; then
-            echo "[WARN] Dockerfile-2 has no configured checksum URL; verify the selected release asset before production use"
+            echo "[WARN] Dockerfile.release has no configured checksum URL; verify the selected release asset before production use"
         fi
     fi
 }
@@ -1592,7 +1636,7 @@ ${PY_VENV_ENV}"
     # Generate Dockerfile (conda needs a Debian tail: no apk, no addgroup -S,
     # tini lives at /usr/bin/tini - so it gets its own template below)
     if [ "$PY_MGR" = "conda" ]; then
-        cat > Dockerfile-1 << EOF
+        cat > Dockerfile << EOF
 FROM ${PY_IMAGE} AS builder
 WORKDIR /app
 ${PY_UV_HEAD}
@@ -1617,7 +1661,7 @@ ENTRYPOINT ["/usr/bin/tini", "--"]
 ${CMD}
 EOF
     else
-        cat > Dockerfile-1 << EOF
+        cat > Dockerfile << EOF
 FROM ${PY_IMAGE} AS builder
 ${PY_UV_HEAD}
 WORKDIR /app
@@ -1644,7 +1688,7 @@ EOF
     fi
 
     # Generate .dockerignore
-    cat > .dockerignore-1 << 'DOCKERIGNORE_EOF'
+    cat > .dockerignore << 'DOCKERIGNORE_EOF'
 .git
 .gitignore
 docs/
@@ -1665,9 +1709,8 @@ coverage.xml
 .env.*
 environment.sh
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -1843,7 +1886,7 @@ COPY go.work.sum ./"
     fi
 
     # Generate Dockerfile
-    cat > Dockerfile-1 << EOF
+    cat > Dockerfile << EOF
 FROM golang:${GO_MINOR}-alpine AS builder
 ${GO_BUILDER_APKS}
 WORKDIR /app
@@ -1868,7 +1911,7 @@ CMD ["${BINARY}"]
 EOF
 
     # Generate .dockerignore
-    cat > .dockerignore-1 << 'DOCKERIGNORE_EOF'
+    cat > .dockerignore << 'DOCKERIGNORE_EOF'
 .git
 .gitignore
 README.md
@@ -1888,9 +1931,8 @@ build/
 .vscode/
 .idea/
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -2056,7 +2098,7 @@ RUN envsubst '${_subst_list# }' < /etc/nginx/conf.d/nginx.conf.template > /etc/n
     # bug-052: NO ENV NODE_ENV=production in the builder - npm treats it as
     # implicit --omit=dev and drops vite/vue-cli build tools. Runtime nginx
     # stage serves static files only and never needs NODE_ENV.
-    cat > Dockerfile-1 << EOF
+    cat > Dockerfile << EOF
 FROM ${NODE_IMAGE} AS builder
 WORKDIR /app
 ${SPA_DEPS_COPY}
@@ -2077,7 +2119,7 @@ ${VOLUME_LINE}
 EOF
 
     # Generate .dockerignore (dist/ is built inside - never from context)
-    cat > .dockerignore-1 << 'DOCKERIGNORE_EOF'
+    cat > .dockerignore << 'DOCKERIGNORE_EOF'
 .git
 .gitignore
 README.md
@@ -2089,9 +2131,8 @@ npm-debug.log*
 .vscode/
 .idea/
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -2342,7 +2383,7 @@ ENV DENO_DIR=/deno-dir"
     # bug-051: NO ENV NODE_ENV=production before install - npm honors it as
     # implicit --omit=dev, which removed the build toolchain (typescript etc.)
     # and broke `npm run build`. Full install, build, then NODE_PRUNE.
-    cat > Dockerfile-1 << EOF
+    cat > Dockerfile << EOF
 FROM ${NODE_BUILD_IMAGE} AS builder
 WORKDIR /app
 ${NODE_DENO_ENV}
@@ -2370,7 +2411,7 @@ ${CMD}
 EOF
 
     # Generate .dockerignore
-    cat > .dockerignore-1 << 'DOCKERIGNORE_EOF'
+    cat > .dockerignore << 'DOCKERIGNORE_EOF'
 .git
 .gitignore
 README.md
@@ -2381,9 +2422,8 @@ npm-debug.log*
 .vscode/
 .idea/
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -2534,7 +2574,7 @@ COPY . ."
     fi
 
     # Generate Dockerfile
-     cat > Dockerfile-1 << EOF
+     cat > Dockerfile << EOF
 FROM rust:${RUST_VER} AS builder
 # openssl-libs-static: musl links the final binary statically, so the linker
 # needs libssl.a/libcrypto.a - openssl-dev alone only satisfies the header
@@ -2566,7 +2606,7 @@ CMD ["${BINARY_NAME}"]
 EOF
 
     # Generate .dockerignore
-    cat > .dockerignore-1 << 'DOCKERIGNORE_EOF'
+    cat > .dockerignore << 'DOCKERIGNORE_EOF'
 .git
 .gitignore
 README.md
@@ -2576,9 +2616,8 @@ target/
 .vscode/
 .idea/
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -2741,7 +2780,7 @@ COPY settings.gradle* ./"
 
     # Generate Dockerfile
     if [ "$BUILD_TOOL" = "maven" ]; then
-        cat > Dockerfile-1 << EOF
+        cat > Dockerfile << EOF
 FROM maven:3.9-eclipse-temurin-${JAVA_MAJOR} AS builder
 WORKDIR /app
 ${JAVA_COPY1}
@@ -2763,7 +2802,7 @@ ENTRYPOINT ["/sbin/tini", "--"]
 ${JAVA_RUN_CMD}
 EOF
     else
-        cat > Dockerfile-1 << EOF
+        cat > Dockerfile << EOF
 FROM gradle:${GRADLE_VER}-jdk${JAVA_MAJOR} AS builder
 WORKDIR /app
 ${GRADLE_FILES_COPY}
@@ -2786,7 +2825,7 @@ EOF
     fi
 
     # Generate .dockerignore
-    cat > .dockerignore-1 << 'DOCKERIGNORE_EOF'
+    cat > .dockerignore << 'DOCKERIGNORE_EOF'
 .git
 .gitignore
 README.md
@@ -2798,9 +2837,8 @@ build/
 .vscode/
 .idea/
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -2815,8 +2853,8 @@ DOCKERIGNORE_EOF
     # mount on every mvn invocation, never a layer (mirrors .npmrc handling).
     if [ -f "settings.xml" ] && [ "$BUILD_TOOL" = "maven" ]; then
         # Two plain seds on purpose: \| alternation is not portable (uutils/BSD sed)
-        sed -i 's|^RUN \(\./mvnw\) |RUN --mount=type=secret,id=maven,target=/root/.m2/settings.xml \1 |' Dockerfile-1
-        sed -i 's|^RUN \(mvn\) |RUN --mount=type=secret,id=maven,target=/root/.m2/settings.xml \1 |' Dockerfile-1
+        sed -i 's|^RUN \(\./mvnw\) |RUN --mount=type=secret,id=maven,target=/root/.m2/settings.xml \1 |' Dockerfile
+        sed -i 's|^RUN \(mvn\) |RUN --mount=type=secret,id=maven,target=/root/.m2/settings.xml \1 |' Dockerfile
         echo "[PASS] Private registry: settings.xml via BuildKit secret (not in image)"
     fi
 }
@@ -2889,7 +2927,7 @@ detect_ruby() {
     fi
 
     # Private gems: .bundle/config holds credentials - BuildKit secret mount,
-    # never a layer (it is already in .dockerignore-1). Same mount in D2.
+    # never a layer (it is already in .dockerignore). Same mount in D2.
     RUBY_RUN="RUN"
     if [ -f ".bundle/config" ]; then
         RUBY_RUN="RUN --mount=type=secret,id=bundle,target=/app/.bundle/config"
@@ -2915,7 +2953,7 @@ detect_ruby() {
     fi
 
     # Generate Dockerfile
-    cat > Dockerfile-1 << EOF
+    cat > Dockerfile << EOF
 FROM ${RUBY_IMAGE} AS builder
 RUN apk add --no-cache build-base
 WORKDIR /app
@@ -2941,7 +2979,7 @@ ${CMD}
 EOF
 
     # Generate .dockerignore
-    cat > .dockerignore-1 << 'DOCKERIGNORE_EOF'
+    cat > .dockerignore << 'DOCKERIGNORE_EOF'
 .git
 .gitignore
 README.md
@@ -2955,9 +2993,8 @@ vendor/bundle/
 .vscode/
 .idea/
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -3052,7 +3089,7 @@ detect_csharp() {
     fi
 
     # Generate Dockerfile
-    cat > Dockerfile-1 << EOF
+    cat > Dockerfile << EOF
 FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_MAJOR}.0 AS builder
 WORKDIR /app
 ${CS_COPY1}
@@ -3077,7 +3114,7 @@ ENTRYPOINT ["/usr/bin/tini", "--", "dotnet", "${PKG_NAME}.dll"]
 EOF
 
     # Generate .dockerignore
-    cat > .dockerignore-1 << 'DOCKERIGNORE_EOF'
+    cat > .dockerignore << 'DOCKERIGNORE_EOF'
 .git
 .gitignore
 README.md
@@ -3089,9 +3126,8 @@ obj/
 *.suo
 .vs/
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -3281,7 +3317,7 @@ detect_php() {
 
     # Generate Dockerfile (composer is NOT in php image - copy from official composer image)
     PHP_RUNTIME="$(php_runtime_block)"
-    cat > Dockerfile-1 << EOF
+    cat > Dockerfile << EOF
 FROM ${PHP_IMAGE}
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 WORKDIR /var/www/html
@@ -3295,7 +3331,7 @@ ${PHP_RUNTIME}
 EOF
 
     # Generate .dockerignore
-    cat > .dockerignore-1 << 'DOCKERIGNORE_EOF'
+    cat > .dockerignore << 'DOCKERIGNORE_EOF'
 .git
 .gitignore
 README.md
@@ -3306,9 +3342,8 @@ node_modules/
 .env
 storage/logs/
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -3412,7 +3447,7 @@ COPY settings.gradle* ./"
     fi
 
     # Generate Dockerfile
-    cat > Dockerfile-1 << EOF
+    cat > Dockerfile << EOF
 FROM gradle:${GRADLE_VER}-jdk${JAVA_MAJOR} AS builder
 WORKDIR /app
 ${KT_FILES_COPY}
@@ -3434,7 +3469,7 @@ ${KT_CMD}
 EOF
 
     # Generate .dockerignore
-    cat > .dockerignore-1 << 'DOCKERIGNORE_EOF'
+    cat > .dockerignore << 'DOCKERIGNORE_EOF'
 .git
 .gitignore
 README.md
@@ -3444,9 +3479,8 @@ build/
 .gradle/
 *.class
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -3494,7 +3528,7 @@ detect_swift() {
     detect_data_dirs
 
     # Generate Dockerfile
-    cat > Dockerfile-1 << EOF
+    cat > Dockerfile << EOF
 FROM ${SWIFT_IMAGE} AS builder
 WORKDIR /app
 COPY Package.swift ./
@@ -3518,7 +3552,7 @@ CMD ["${BINARY}"]
 EOF
 
     # Generate .dockerignore
-    cat > .dockerignore-1 << 'DOCKERIGNORE_EOF'
+    cat > .dockerignore << 'DOCKERIGNORE_EOF'
 .git
 .gitignore
 README.md
@@ -3529,9 +3563,8 @@ Packages/
 *.xcodeproj
 DerivedData/
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -3645,7 +3678,7 @@ RUN chmod +x /app/stage/bin/${SCALA_BIN}"
     # bug-051: hseeberger/scala-sbt ships NO alpine tags (Debian base) - the old
     # `apk add unzip` failed every builder. apt is the correct tool here; the
     # runtime stage below stays eclipse-temurin alpine + apk.
-    cat > Dockerfile-1 << EOF
+    cat > Dockerfile << EOF
 FROM ${SBT_BUILDER_IMAGE} AS builder
 ${SBT_BOOTSTRAP}
 WORKDIR /app
@@ -3669,7 +3702,7 @@ ${SBT_CMD}
 EOF
 
     # Generate .dockerignore
-    cat > .dockerignore-1 << 'DOCKERIGNORE_EOF'
+    cat > .dockerignore << 'DOCKERIGNORE_EOF'
 .git
 .gitignore
 README.md
@@ -3679,9 +3712,8 @@ target/
 project/target/
 .bsp/
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -3739,7 +3771,7 @@ detect_elixir() {
     fi
 
     # Generate Dockerfile
-    cat > Dockerfile-1 << EOF
+    cat > Dockerfile << EOF
 FROM ${ELIXIR_IMAGE} AS builder
 RUN apk add --no-cache build-base
 WORKDIR /app
@@ -3768,7 +3800,7 @@ EOF
     fi
 
     # Generate .dockerignore
-    cat > .dockerignore-1 << 'DOCKERIGNORE_EOF'
+    cat > .dockerignore << 'DOCKERIGNORE_EOF'
 .git
 .gitignore
 README.md
@@ -3778,9 +3810,8 @@ _build/
 deps/
 *.ez
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -3848,7 +3879,7 @@ detect_clojure() {
 
     # Generate Dockerfile
     if [ "$BUILD_TOOL" = "lein" ]; then
-        cat > Dockerfile-1 << EOF
+        cat > Dockerfile << EOF
 FROM ${CLJ_LEIN_IMAGE} AS builder
 WORKDIR /app
 COPY project.clj .
@@ -3870,7 +3901,7 @@ ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["java", "-jar", "/app/app.jar"]
 EOF
     else
-        cat > Dockerfile-1 << EOF
+        cat > Dockerfile << EOF
 FROM ${CLJ_DEPS_IMAGE} AS builder
 WORKDIR /app
 COPY deps.edn .
@@ -3893,7 +3924,7 @@ EOF
     fi
 
     # Generate .dockerignore
-    cat > .dockerignore-1 << 'DOCKERIGNORE_EOF'
+    cat > .dockerignore << 'DOCKERIGNORE_EOF'
 .git
 .gitignore
 README.md
@@ -3903,9 +3934,8 @@ target/
 .lein-*
 .nrepl-port
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -3987,7 +4017,7 @@ detect_haskell() {
 
     # Generate Dockerfile (branch on stack vs cabal - COPY must match existing files)
     if [ "$BUILD_TOOL" = "stack" ]; then
-        cat > Dockerfile-1 << EOF
+        cat > Dockerfile << EOF
 FROM ${HS_IMAGE} AS builder
 WORKDIR /app
 COPY *.cabal stack.yaml ./
@@ -4007,7 +4037,7 @@ ENTRYPOINT ["/bin/sh", "-c", "exec \"\$@\"", "--"]
 CMD ["${BINARY}"]
 EOF
     else
-        cat > Dockerfile-1 << EOF
+        cat > Dockerfile << EOF
 FROM ${HS_IMAGE} AS builder
 WORKDIR /app
 COPY *.cabal ./
@@ -4031,7 +4061,7 @@ EOF
     fi
 
     # Generate .dockerignore
-    cat > .dockerignore-1 << 'DOCKERIGNORE_EOF'
+    cat > .dockerignore << 'DOCKERIGNORE_EOF'
 .git
 .gitignore
 README.md
@@ -4042,9 +4072,8 @@ dist-newstyle/
 *.hi
 *.o
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -4074,8 +4103,8 @@ detect_generic() {
 
     # 1. Project already has a Dockerfile? Keep it.
     if [ -f "Dockerfile" ]; then
-        cp -f Dockerfile Dockerfile-1
-        echo "[PASS] Kept your existing Dockerfile as Dockerfile-1"
+        cp -f Dockerfile Dockerfile
+        echo "[PASS] Kept your existing Dockerfile as Dockerfile"
         GUESSED="port health entrypoint"
     else
         # 2. A run script? Use it as entrypoint.
@@ -4098,11 +4127,11 @@ detect_generic() {
             GEN_CHMOD="RUN chmod +x \"./${RUN_SH}\""
             GEN_CMD="CMD [\"./${RUN_SH}\"]"
         else
-            echo "[WARN] No entrypoint found - edit the TODO CMD in Dockerfile-1"
+            echo "[WARN] No entrypoint found - edit the TODO CMD in Dockerfile"
             GEN_CMD="# TODO: set your start command, e.g. CMD [\"./myapp\"]"
         fi
         if [ "${MULTI_STAGE:-0}" = "1" ]; then
-            cat > Dockerfile-1 << EOF
+            cat > Dockerfile << EOF
 FROM alpine:${ALPINE_VER} AS builder
 RUN apk add --no-cache build-base ca-certificates
 WORKDIR /app
@@ -4121,7 +4150,7 @@ ENTRYPOINT ["/sbin/tini", "--"]
 ${GEN_CMD}
 EOF
         else
-            cat > Dockerfile-1 << EOF
+            cat > Dockerfile << EOF
 FROM alpine:${ALPINE_VER}
 RUN apk add --no-cache tini wget ca-certificates
 WORKDIR /app
@@ -4138,7 +4167,7 @@ EOF
     fi
 
     # Generic .dockerignore
-    cat > .dockerignore-1 << 'DOCKERIGNORE_EOF'
+    cat > .dockerignore << 'DOCKERIGNORE_EOF'
 .git
 .gitignore
 README.md
@@ -4147,9 +4176,8 @@ docs/
 tests/
 test/
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -4246,11 +4274,11 @@ if [ -n "$SAVED_PORT" ]; then
     PORT="$SAVED_PORT"
     # Replace the first port only (bug-050 audit): multi-port lines like
     # Rust's EXPOSE 9000 9001 keep the rest instead of collapsing to one.
-    sed -i -E "s/^(EXPOSE )[0-9]+(.*)/\1${PORT}\2/" Dockerfile-1
-    sed -i -E "s/(\"--port\", \")[0-9]+/\1${PORT}/" Dockerfile-1
-    sed -i -E "s/listen [0-9]+;/listen ${PORT};/g" Dockerfile-1
+    sed -i -E "s/^(EXPOSE )[0-9]+(.*)/\1${PORT}\2/" Dockerfile
+    sed -i -E "s/(\"--port\", \")[0-9]+/\1${PORT}/" Dockerfile
+    sed -i -E "s/listen [0-9]+;/listen ${PORT};/g" Dockerfile
     if [ "${FRAMEWORK:-}" = "aspnet" ]; then
-        sed -i -E "s#(ASPNETCORE_URLS=http://\\+:)[0-9]+#\1${PORT}#" Dockerfile-1
+        sed -i -E "s#(ASPNETCORE_URLS=http://\\+:)[0-9]+#\1${PORT}#" Dockerfile
     fi
     if [ "$LANGUAGE" = "php" ]; then
         PHP_RUNTIME="$(printf '%s\n' "$PHP_RUNTIME" | sed "s/listen [0-9]+;/listen ${PORT};/g")"
@@ -4262,11 +4290,11 @@ if [ -n "$SAVED_HEALTH" ]; then
     GUESSED=$(echo "$GUESSED" | sed 's/health//g')
 fi
 if [ -n "$SAVED_PORT$SAVED_HEALTH" ]; then
-    sed -i -E "s|http://localhost:[0-9]+[^ \"']*|http://localhost:${PORT}${HEALTH_PATH}|" Dockerfile-1
+    sed -i -E "s|http://localhost:[0-9]+[^ \"']*|http://localhost:${PORT}${HEALTH_PATH}|" Dockerfile
     echo "[PASS] Overrides applied: PORT=$PORT HEALTH=$HEALTH_PATH"
 fi
-# bug-051: refresh the health block with post-override values - Dockerfile-2
-# (generated below) interpolates the block, Dockerfile-1 was fixed by the sed.
+# bug-051: refresh the health block with post-override values - Dockerfile.release
+# (generated below) interpolates the block, Dockerfile was fixed by the sed.
 build_healthcheck_block
 
 # ==========================================
@@ -4277,9 +4305,9 @@ REGISTRY_NOTICE=""
 SECRET_FLAGS=""
 for _sec in .npmrc pip.conf .pypirc .netrc auth.json settings.xml .bundle/config; do
     if [ -f "$_sec" ]; then
-        grep -qxF "$_sec" .dockerignore-1 2>/dev/null || printf '%s\n' "$_sec" >> .dockerignore-1
+        grep -qxF "$_sec" .dockerignore 2>/dev/null || printf '%s\n' "$_sec" >> .dockerignore
         REGISTRY_NOTICE="${REGISTRY_NOTICE}${_sec} "
-        # ids must match the --mount=type=secret,id=X targets in Dockerfile-1
+        # ids must match the --mount=type=secret,id=X targets in Dockerfile
         case "$_sec" in
             .npmrc) SECRET_FLAGS="$SECRET_FLAGS --secret id=npmrc,src=.npmrc" ;;
             pip.conf) SECRET_FLAGS="$SECRET_FLAGS --secret id=pipconf,src=pip.conf" ;;
@@ -4294,26 +4322,26 @@ done
 if [ -f ".npmrc" ]; then
     # npm-family installs all read .npmrc (npm/pnpm/yarn-classic); bun does
     # not (bunfig.toml) - covered by the WARN below, not a silent miss.
-    sed -i 's|^RUN npm ci|RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm ci|' Dockerfile-1
-    sed -i 's|^RUN npm install|RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm install|' Dockerfile-1
-    sed -i '/^RUN .*pnpm i/ s|^RUN |RUN --mount=type=secret,id=npmrc,target=/root/.npmrc |' Dockerfile-1
-    sed -i '/^RUN .*yarn install/ s|^RUN |RUN --mount=type=secret,id=npmrc,target=/root/.npmrc |' Dockerfile-1
-    if grep -q 'id=npmrc' Dockerfile-1 2>/dev/null; then
+    sed -i 's|^RUN npm ci|RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm ci|' Dockerfile
+    sed -i 's|^RUN npm install|RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm install|' Dockerfile
+    sed -i '/^RUN .*pnpm i/ s|^RUN |RUN --mount=type=secret,id=npmrc,target=/root/.npmrc |' Dockerfile
+    sed -i '/^RUN .*yarn install/ s|^RUN |RUN --mount=type=secret,id=npmrc,target=/root/.npmrc |' Dockerfile
+    if grep -q 'id=npmrc' Dockerfile 2>/dev/null; then
         echo "[PASS] Private registry: .npmrc via BuildKit secret (not in image)"
     fi
-    if grep -qE '^RUN (.* )?bun install' Dockerfile-1 2>/dev/null; then
+    if grep -qE '^RUN (.* )?bun install' Dockerfile 2>/dev/null; then
         echo "[WARN] .npmrc present but bun reads bunfig.toml - wire the private registry manually"
     fi
 fi
 if [ -f "pip.conf" ] || [ -f ".pypirc" ]; then
     _pipsec="pip.conf"; [ -f ".pypirc" ] && _pipsec=".pypirc"
-    sed -i "s|^RUN pip install \(.*\)|RUN --mount=type=secret,id=pipconf,target=/etc/pip.conf pip install \1|" Dockerfile-1
-    if grep -q 'id=pipconf' Dockerfile-1 2>/dev/null; then
+    sed -i "s|^RUN pip install \(.*\)|RUN --mount=type=secret,id=pipconf,target=/etc/pip.conf pip install \1|" Dockerfile
+    if grep -q 'id=pipconf' Dockerfile 2>/dev/null; then
         echo "[PASS] Private registry: ${_pipsec} via BuildKit secret (not in image)"
     fi
     # uv (sync/pip), poetry, pipenv and pdm ignore pip.conf - say so instead
     # of printing a PASS the mount never earned (bug-049 audit).
-    if grep -qE '^RUN (uv pip|uv sync|poetry|pipenv|pdm) ' Dockerfile-1 2>/dev/null; then
+    if grep -qE '^RUN (uv pip|uv sync|poetry|pipenv|pdm) ' Dockerfile 2>/dev/null; then
         echo "[WARN] ${_pipsec} present but this installer ignores pip.conf - configure its private index manually"
     fi
 fi
@@ -4328,8 +4356,8 @@ if [ -n "${EXTRA_COPY:-}" ] || [ -n "${EXTRA_RUN:-}" ]; then
     _extra_tmp=$(mktemp)
     [ -n "${EXTRA_COPY:-}" ] && printf '%s\n' "$EXTRA_COPY" >> "$_extra_tmp"
     [ -n "${EXTRA_RUN:-}" ] && printf '%s\n' "$EXTRA_RUN" >> "$_extra_tmp"
-    if grep -q "^USER " Dockerfile-1; then
-        awk 'v==0 && /^USER /{while((getline l < ef)>0)print l; v=1} {print}' ef="$_extra_tmp" Dockerfile-1 > Dockerfile-1.extra && mv -f Dockerfile-1.extra Dockerfile-1
+    if grep -q "^USER " Dockerfile; then
+        awk 'v==0 && /^USER /{while((getline l < ef)>0)print l; v=1} {print}' ef="$_extra_tmp" Dockerfile > Dockerfile.extra && mv -f Dockerfile.extra Dockerfile
         echo "[PASS] Extra lines inserted before USER"
     else
         echo "[WARN] EXTRA_* set but no USER line found - ignored"
@@ -4350,7 +4378,7 @@ if { [ "${FRAMEWORK:-}" = "vue-spa" ] || [ "${FRAMEWORK:-}" = "vite-spa" ]; } &&
     ENV_ARG_BLOCK=$(printf '%s\n' "$ENV_ARG_BLOCK" | grep -v '^ENV ' || true)
 fi
 if [ -n "$ENV_ARG_BLOCK" ]; then
-    if grep -q "^WORKDIR " Dockerfile-1; then
+    if grep -q "^WORKDIR " Dockerfile; then
         # Every WORKDIR (builder + runtime stages): ARG re-declared per stage
         # so --build-arg reaches both, ENV persists into the container.
         # Static sites (nginx runner) are the exception: the runtime serves
@@ -4361,7 +4389,7 @@ if [ -n "$ENV_ARG_BLOCK" ]; then
             ENV_ARG_RT_BLOCK=$(printf '%s\n' "$ENV_ARG_BLOCK" | grep -v '^ENV ' || true)
         fi
         # Variable splice (not getline): a file can only be spliced once.
-        awk -v blk="$ENV_ARG_BLOCK" -v rt="$ENV_ARG_RT_BLOCK" '/^WORKDIR /{print; n++; if (n==1) print blk; else if (rt != "") print rt; next} {print}' Dockerfile-1 > Dockerfile-1.envenv && mv -f Dockerfile-1.envenv Dockerfile-1
+        awk -v blk="$ENV_ARG_BLOCK" -v rt="$ENV_ARG_RT_BLOCK" '/^WORKDIR /{print; n++; if (n==1) print blk; else if (rt != "") print rt; next} {print}' Dockerfile > Dockerfile.envenv && mv -f Dockerfile.envenv Dockerfile
         echo "[PASS] Env passthrough inserted after WORKDIR (all stages)"
     else
         echo "[WARN] No WORKDIR line found - env names printed only, not inserted"
@@ -4375,8 +4403,8 @@ fi
 
 _oid_tmp=$(mktemp)
 printf 'LABEL org.opencontainers.image.title="%s" \\\n      org.opencontainers.image.source="%s" \\\n      org.opencontainers.image.revision="%s"\n' "$APP_TITLE" "$IMAGE_SOURCE" "$VCS_REF" > "$_oid_tmp"
-if grep -q "^ENTRYPOINT " Dockerfile-1; then
-    awk 'v==0 && /^ENTRYPOINT /{while((getline l < ef)>0)print l; v=1} {print}' ef="$_oid_tmp" Dockerfile-1 > Dockerfile-1.oci && mv -f Dockerfile-1.oci Dockerfile-1
+if grep -q "^ENTRYPOINT " Dockerfile; then
+    awk 'v==0 && /^ENTRYPOINT /{while((getline l < ef)>0)print l; v=1} {print}' ef="$_oid_tmp" Dockerfile > Dockerfile.oci && mv -f Dockerfile.oci Dockerfile
     echo "[PASS] OCI labels: $APP_TITLE / $VCS_REF"
 else
     echo "[WARN] No ENTRYPOINT line found - OCI labels skipped"
@@ -4396,11 +4424,11 @@ rm -f "$_oid_tmp"
 if [ -n "${STOPSIGNAL:-}" ]; then
     _sig_tmp=$(mktemp)
     printf 'STOPSIGNAL %s\n' "$STOPSIGNAL" > "$_sig_tmp"
-    if grep -q "^ENTRYPOINT " Dockerfile-1; then
-        awk 'v==0 && /^ENTRYPOINT /{while((getline l < ef)>0)print l; v=1} {print}' ef="$_sig_tmp" Dockerfile-1 > Dockerfile-1.sig && mv -f Dockerfile-1.sig Dockerfile-1
+    if grep -q "^ENTRYPOINT " Dockerfile; then
+        awk 'v==0 && /^ENTRYPOINT /{while((getline l < ef)>0)print l; v=1} {print}' ef="$_sig_tmp" Dockerfile > Dockerfile.sig && mv -f Dockerfile.sig Dockerfile
         echo "[PASS] Stopsignal inserted before ENTRYPOINT"
     else
-        printf 'STOPSIGNAL %s\n' "$STOPSIGNAL" >> Dockerfile-1
+        printf 'STOPSIGNAL %s\n' "$STOPSIGNAL" >> Dockerfile
         echo "[PASS] Stopsignal appended (no ENTRYPOINT line to precede)"
     fi
     rm -f "$_sig_tmp"
@@ -4408,11 +4436,11 @@ fi
 if [ -n "${EXTRA_DIRECTIVES:-}" ]; then
     _dir_tmp=$(mktemp)
     printf '%s\n' "$EXTRA_DIRECTIVES" > "$_dir_tmp"
-    if grep -q "^ENTRYPOINT " Dockerfile-1; then
-        awk 'v==0 && /^ENTRYPOINT /{while((getline l < ef)>0)print l; v=1} {print}' ef="$_dir_tmp" Dockerfile-1 > Dockerfile-1.dir && mv -f Dockerfile-1.dir Dockerfile-1
+    if grep -q "^ENTRYPOINT " Dockerfile; then
+        awk 'v==0 && /^ENTRYPOINT /{while((getline l < ef)>0)print l; v=1} {print}' ef="$_dir_tmp" Dockerfile > Dockerfile.dir && mv -f Dockerfile.dir Dockerfile
         echo "[PASS] Extra directives inserted before ENTRYPOINT"
     else
-        cat "$_dir_tmp" >> Dockerfile-1
+        cat "$_dir_tmp" >> Dockerfile
         echo "[PASS] Extra directives appended (no ENTRYPOINT line to precede)"
     fi
     rm -f "$_dir_tmp"
@@ -4436,7 +4464,7 @@ if [[ "$GUESSED" == *port* ]] && [[ "$GUESSED" == *health* ]]; then CLIENT_SHAPE
 {
 _img=$(basename "$(pwd)" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_.-')
 [ -z "$_img" ] && _img="my-app"
-_line="# docker build -t ${_img}:1 -f Dockerfile-1"
+_line="# docker build -t ${_img}:1 -f Dockerfile"
 # Names are single words by construction.
 # shellcheck disable=SC2086
 for _n in $ENV_ARG_NAMES; do
@@ -4473,8 +4501,8 @@ else
         echo "# docker run --rm -p ${PORT}:${PORT} ${_img}:1"
     fi
 fi
-} >> Dockerfile-1
-echo "[PASS] Build cheat-sheet appended to Dockerfile-1"
+} >> Dockerfile
+echo "[PASS] Build cheat-sheet appended to Dockerfile"
 
 # ==========================================
 # CLIENT RULE - don't assert what wasn't detected (all languages).
@@ -4493,20 +4521,22 @@ if [ "$CLIENT_SHAPE" = "1" ]; then
     # bug-051: guessed routes no longer emit a ^HEALTHCHECK line (they carry
     # the "# HEALTHCHECK omitted" comment instead) - the client-shape rewrite
     # must swallow THAT comment (2 lines) too, or the marker never lands.
-    awk '/^HEALTHCHECK / || /^# HEALTHCHECK omitted:/{print "# no HEALTHCHECK: client shape (no port/health detected) - force server shape with PORT=/HEALTH="; skip=1; next} skip{skip=0; next} {print}' Dockerfile-1 > Dockerfile-1.lean && mv -f Dockerfile-1.lean Dockerfile-1
-    grep -vF 'VOLUME ["/data", "/logs"]' Dockerfile-1 > Dockerfile-1.lean && mv -f Dockerfile-1.lean Dockerfile-1
+    awk '/^HEALTHCHECK / || /^# HEALTHCHECK omitted:/{print "# no HEALTHCHECK: client shape (no port/health detected) - force server shape with PORT=/HEALTH="; skip=1; next} skip{skip=0; next} {print}' Dockerfile > Dockerfile.lean && mv -f Dockerfile.lean Dockerfile
+    grep -vF 'VOLUME ["/data", "/logs"]' Dockerfile > Dockerfile.lean && mv -f Dockerfile.lean Dockerfile
     # No VOLUME left = nothing needs drawers: collapse the Rust user-setup
     # RUN back to bare user creation (other languages detect real data dirs,
     # and then a VOLUME remains, so their setup is kept by construction).
-    if ! grep -q '^VOLUME ' Dockerfile-1 2>/dev/null \
-        && grep -q 'mkdir -p /data /logs' Dockerfile-1 2>/dev/null; then
-        awk '/^RUN addgroup -S app && adduser -S app -G app && \\$/{print "RUN addgroup -S app && adduser -S app -G app"; skip=3; next} skip>0{skip--; next} {print}' Dockerfile-1 > Dockerfile-1.lean && mv -f Dockerfile-1.lean Dockerfile-1
+    if ! grep -q '^VOLUME ' Dockerfile 2>/dev/null \
+        && grep -q 'mkdir -p /data /logs' Dockerfile 2>/dev/null; then
+        awk '/^RUN addgroup -S app && adduser -S app -G app && \\$/{print "RUN addgroup -S app && adduser -S app -G app"; skip=3; next} skip>0{skip--; next} {print}' Dockerfile > Dockerfile.lean && mv -f Dockerfile.lean Dockerfile
     fi
     echo "[WARN] Client shape: no port/health detected - HEALTHCHECK + default VOLUME + drawer setup omitted (PORT=/HEALTH= forces server shape)"
 fi
 
+stamp_generated Dockerfile .dockerignore
+
 # ==========================================
-# --CHECK: compare fresh Dockerfile-1 against the pre-run baseline,
+# --CHECK: compare fresh Dockerfile against the pre-run baseline,
 # restore every file, exit 0 (in sync) / 1 (drift) / 2 (no baseline)
 # ==========================================
 
@@ -4526,20 +4556,20 @@ if [ "$CHECK_MODE" = "1" ]; then
     # here is real drift, never float noise.
     for _key in '^FROM ' '^EXPOSE ' '^HEALTHCHECK ' '^ENTRYPOINT ' '^CMD ' '^USER ' '^STOPSIGNAL ' '^LABEL ' '^ +org\.opencontainers' '^VOLUME ' '^ARG ' '^ENV ' '^RUN '; do
         _old=$(grep -E "$_key" "${_base1}.precheck" 2>/dev/null || true)
-        _new=$(grep -E "$_key" Dockerfile-1 2>/dev/null || true)
+        _new=$(grep -E "$_key" Dockerfile 2>/dev/null || true)
         if [ "$_old" != "$_new" ]; then
             echo "DRIFT ${_key}: '${_old}' -> '${_new}'"
             _drift=$((_drift+1))
         fi
     done
-    # .dockerignore-1 is regenerated too (bug-049 audit): an ignore-only fix
-    # never moves a Dockerfile-1 line, so compare the file itself.
-    if [ -f ".dockerignore-1.precheck" ] && ! cmp -s .dockerignore-1 .dockerignore-1.precheck; then
-        echo "DRIFT .dockerignore-1: content changed - run without --check to regenerate"
+    # .dockerignore is regenerated too (bug-049 audit): an ignore-only fix
+    # never moves a Dockerfile line, so compare the file itself.
+    if [ -f ".dockerignore.precheck" ] && ! cmp -s .dockerignore .dockerignore.precheck; then
+        echo "DRIFT .dockerignore: content changed - run without --check to regenerate"
         _drift=$((_drift+1))
     fi
-    # bug-051: do NOT restore/exit yet - fall through so Dockerfile-2 and
-    # .dockerignore-2 regenerate and get compared; finalize happens after
+    # bug-051: do NOT restore/exit yet - fall through so Dockerfile.release and
+    # Dockerfile.release.dockerignore regenerate and get compared; finalize happens after
     # the D2 section (see the CHECK FINALIZE block).
 fi
 
@@ -4558,23 +4588,27 @@ fi
 
 if [ -n "$GITHUB_REPO" ]; then
     echo ""
-    echo "=== Generating Dockerfile-2 (download prebuilt binary) ==="
+    echo "=== Generating Dockerfile.release (download prebuilt binary) ==="
 
     # No registry/binary-release D2 exists for static sites or Deno runtimes:
     # an npm `install -g` would be nonsense there. Skip loudly, not wrongly.
     if [ "${FRAMEWORK:-}" = "vue-spa" ] || [ "${FRAMEWORK:-}" = "vite-spa" ] || [ "${PKG_MGR:-}" = "deno" ]; then
-        echo "[WARN] No Dockerfile-2 for $FRAMEWORK/$PKG_MGR runtimes - D1 (source build) is the way"
+        echo "[WARN] No Dockerfile.release for $FRAMEWORK/$PKG_MGR runtimes - D1 (source build) is the way"
         GITHUB_REPO=""
     fi
 fi
 
 if [ -n "$GITHUB_REPO" ]; then
+    if [ "$DRY_RUN" != "1" ] && [ "$CHECK_MODE" != "1" ]; then
+        protect_output Dockerfile.release
+        protect_output Dockerfile.release.dockerignore
+    fi
     case "$LANGUAGE" in
         rust)
             # Rust: Download prebuilt binary from GitHub Releases
             # G1: second port 9001 is rustfs-specific - only expose it for 9000
             if [ "${PORT}" = "9000" ]; then RUST_D2_EXPOSE="EXPOSE 9000 9001"; else RUST_D2_EXPOSE="EXPOSE ${PORT}"; fi
-            cat > Dockerfile-2 << EOF
+            cat > Dockerfile.release << EOF
 # Stage 1: Download prebuilt binary
 FROM alpine:3.24.1 AS build
 
@@ -4677,7 +4711,7 @@ ${HEALTHCHECK_BLOCK}
 
 CMD ["/usr/bin/${BINARY_NAME}"]
 EOF
-            echo "Created: Dockerfile-2 (Rust - GitHub Releases)"
+            echo "Created: Dockerfile.release (Rust - GitHub Releases)"
             ;;
         
         go)
@@ -4705,7 +4739,7 @@ EOF
                 else
                     _d2verify="    echo \"WARNING: no checksum URL configured (D2_ASSET_SHA_URL) - skipping verification\" >&2; \\"
                 fi
-                cat > Dockerfile-2 << EOF
+                cat > Dockerfile.release << EOF
 # Stage 1: Download prebuilt binary (custom channel: D2_ASSET_URL)
 FROM alpine:3.24.1 AS build
 
@@ -4761,10 +4795,10 @@ ${HEALTHCHECK_BLOCK}
 
 CMD ["${BINARY_NAME}"]
 EOF
-                echo "Created: Dockerfile-2 (Go - custom channel)"
+                echo "Created: Dockerfile.release (Go - custom channel)"
                 echo "  D2 channel: pass --build-arg RELEASE=<tag> (static channels have no 'latest')"
             else
-            cat > Dockerfile-2 << EOF
+            cat > Dockerfile.release << EOF
 # Stage 1: Download prebuilt binary
 FROM alpine:3.24.1 AS build
 
@@ -4848,7 +4882,7 @@ ${HEALTHCHECK_BLOCK}
 
 CMD ["${BINARY_NAME}"]
 EOF
-            echo "Created: Dockerfile-2 (Go - GitHub Releases)"
+            echo "Created: Dockerfile.release (Go - GitHub Releases)"
             fi
             ;;
         
@@ -4868,11 +4902,11 @@ EOF
             else
                 NODE_D2_CMD="CMD [\"node\", \"-e\", \"require('${PKG_NAME}')\"]"
             fi
-            echo "[PASS] Dockerfile-2 start: $(echo "$NODE_D2_CMD" | head -c 60)"
+            echo "[PASS] Dockerfile.release start: $(echo "$NODE_D2_CMD" | head -c 60)"
             # Registry install is manager-agnostic (same public tarball for
             # npm/pnpm/yarn/bun), so D2 keeps npm even when D1 used $PKG_MGR.
-            echo "[PASS] Dockerfile-2 installer: npm (D1 manager $PKG_MGR applies to project installs only)"
-            cat > Dockerfile-2 << EOF
+            echo "[PASS] Dockerfile.release installer: npm (D1 manager $PKG_MGR applies to project installs only)"
+            cat > Dockerfile.release << EOF
 FROM ${NODE_IMAGE} AS build
 ARG APP_VERSION=latest
 RUN npm install -g ${PKG_NAME}@\${APP_VERSION} 2>/dev/null || { echo "WARNING: registry has no version \${APP_VERSION} for ${PKG_NAME} - installing latest" >&2; npm install -g ${PKG_NAME}; }
@@ -4893,7 +4927,7 @@ ${HEALTHCHECK_BLOCK}
 ENTRYPOINT ["/sbin/tini", "--"]
 ${NODE_D2_CMD}
 EOF
-            echo "Created: Dockerfile-2 (Node.js - npm)"
+            echo "Created: Dockerfile.release (Node.js - npm)"
             ;;
         
         python)
@@ -4907,14 +4941,14 @@ EOF
             _norm_pkg=$(echo "$PKG_NAME" | tr '[:upper:]-' '[:lower:]_')
             _norm_mod=$(echo "$MODULE" | tr '[:upper:]-' '[:lower:]_')
             if [ "$_norm_pkg" != "$_norm_mod" ]; then
-                echo "[WARN] Dockerfile-2 installs PyPI package '${PKG_NAME}' but runs module '${MODULE}:${APP_VAR}' - check the CMD if the container exits"
+                echo "[WARN] Dockerfile.release installs PyPI package '${PKG_NAME}' but runs module '${MODULE}:${APP_VAR}' - check the CMD if the container exits"
             fi
             PY_D2_HEAD=""
             PY_D2_PIP="pip install --no-cache-dir --break-system-packages"
             if [ "$PY_MGR" = "uv" ] || [ "$PY_MGR" = "uv-nolock" ]; then
                 PY_D2_HEAD="COPY --from=ghcr.io/astral-sh/uv:0.6 /uv /uvx /bin/"
                 PY_D2_PIP="uv pip install --system --no-cache"
-                echo "[PASS] Dockerfile-2 installer: uv pip (mirrors D1 manager $PY_MGR)"
+                echo "[PASS] Dockerfile.release installer: uv pip (mirrors D1 manager $PY_MGR)"
             fi
             # requirements variant may not exist (pyproject-only) - COPY would fail
             if [ -f "$PY_D2_REQ" ]; then
@@ -4923,7 +4957,7 @@ RUN ${PY_D2_PIP} -r ${PY_D2_REQ}"
             else
                 PY_D2_DEPS=""
             fi
-            cat > Dockerfile-2 << EOF
+            cat > Dockerfile.release << EOF
 FROM ${PY_IMAGE}
 ${PY_D2_HEAD}
 ARG APP_VERSION=latest
@@ -4940,16 +4974,16 @@ USER app
 ${HEALTHCHECK_BLOCK}
 
 ENTRYPOINT ["/sbin/tini", "--"]
-# Same start command as Dockerfile-1 (framework-aware). A hardcoded server
+# Same start command as Dockerfile (framework-aware). A hardcoded server
 # name here used to crash non-fastapi D2 containers, so the D1 value is reused.
 ${CMD}
 EOF
-            echo "Created: Dockerfile-2 (Python - PyPI)"
+            echo "Created: Dockerfile.release (Python - PyPI)"
             ;;
         
         java)
             # Java: Download JAR from GitHub Releases
-            cat > Dockerfile-2 << EOF
+            cat > Dockerfile.release << EOF
 FROM eclipse-temurin:${JAVA_MAJOR}-jre-alpine AS build
 ARG RELEASE=latest
 RUN echo "WARNING: RELEASE=latest is not reproducible; pass a pinned release tag" >&2
@@ -4991,7 +5025,7 @@ ${HEALTHCHECK_BLOCK}
 ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["java", "-jar", "/app/app.jar"]
 EOF
-            echo "Created: Dockerfile-2 (Java - GitHub Releases)"
+            echo "Created: Dockerfile.release (Java - GitHub Releases)"
             ;;
         
         ruby)
@@ -5001,10 +5035,10 @@ EOF
                 PKG_NAME=$(sed -nE 's/.*gem[[:space:]]+"([^"]+)".*/\1/p' Gemfile 2>/dev/null | head -1)
             fi
             if [ -z "$PKG_NAME" ]; then
-                echo "ERROR: no gem name found in Gemfile - cannot build Dockerfile-2" >&2
+                echo "ERROR: no gem name found in Gemfile - cannot build Dockerfile.release" >&2
                 exit 1
             fi
-            cat > Dockerfile-2 << EOF
+            cat > Dockerfile.release << EOF
 FROM ${RUBY_IMAGE}
 RUN apk add --no-cache tini wget
 WORKDIR /app
@@ -5021,12 +5055,12 @@ ${HEALTHCHECK_BLOCK}
 ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["bundle", "exec", "rackup", "-p", "${PORT}"]
 EOF
-            echo "Created: Dockerfile-2 (Ruby - RubyGems)"
+            echo "Created: Dockerfile.release (Ruby - RubyGems)"
             ;;
         
         csharp)
             # C#: Download self-contained publish zip from GitHub Releases
-            cat > Dockerfile-2 << EOF
+            cat > Dockerfile.release << EOF
 FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_MAJOR}.0 AS build
 ARG RELEASE=latest
 RUN echo "WARNING: RELEASE=latest is not reproducible; pass a pinned release tag" >&2
@@ -5066,7 +5100,7 @@ ${HEALTHCHECK_BLOCK_CURL}
 
 ENTRYPOINT ["/usr/bin/tini", "--", "dotnet", "${PKG_NAME}.dll"]
 EOF
-            echo "Created: Dockerfile-2 (C# - GitHub Releases)"
+            echo "Created: Dockerfile.release (C# - GitHub Releases)"
             ;;
         
         php)
@@ -5074,7 +5108,7 @@ EOF
             # CMD runs artisan/public from the context (bug-051: deps-only
             # images exited instantly).
             # Reuses PHP_DEPS_COPY from detect_php (lock-aware)
-            cat > Dockerfile-2 << EOF
+            cat > Dockerfile.release << EOF
 FROM ${PHP_IMAGE}
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 WORKDIR /var/www/html
@@ -5086,12 +5120,12 @@ ${PHP_RUN} composer install --no-dev --optimize-autoloader --no-interaction --pr
 COPY . .
 ${PHP_RUNTIME}
 EOF
-            echo "Created: Dockerfile-2 (PHP - Packagist)"
+            echo "Created: Dockerfile.release (PHP - Packagist)"
             ;;
         
         kotlin)
             # Kotlin: Download from GitHub Releases
-            cat > Dockerfile-2 << EOF
+            cat > Dockerfile.release << EOF
 FROM eclipse-temurin:${JAVA_MAJOR}-jre-alpine AS build
 ARG RELEASE=latest
 RUN echo "WARNING: RELEASE=latest is not reproducible; pass a pinned release tag" >&2
@@ -5133,14 +5167,14 @@ ${HEALTHCHECK_BLOCK}
 ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["java", "-jar", "/app/app.jar"]
 EOF
-            echo "Created: Dockerfile-2 (Kotlin - GitHub Releases)"
+            echo "Created: Dockerfile.release (Kotlin - GitHub Releases)"
             ;;
         
         swift)
             # Swift: Download from GitHub Releases (binary name from Package.swift)
             BINARY_NAME=$(sed -nE 's/.*executableTarget[[:space:]]*\([[:space:]]*name[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' Package.swift 2>/dev/null | head -1)
             if [ -z "$BINARY_NAME" ]; then BINARY_NAME=$(basename "$(pwd)" | tr '[:upper:]' '[:lower:]'); fi
-            cat > Dockerfile-2 << EOF
+            cat > Dockerfile.release << EOF
 FROM amazonlinux:2023 AS build
 ARG TARGETARCH
 ARG RELEASE=latest
@@ -5207,12 +5241,12 @@ ${HEALTHCHECK_BLOCK}
 ENTRYPOINT ["/bin/sh", "-c", "exec \"\$@\"", "--"]
 CMD ["${BINARY_NAME}"]
 EOF
-            echo "Created: Dockerfile-2 (Swift - GitHub Releases)"
+            echo "Created: Dockerfile.release (Swift - GitHub Releases)"
             ;;
         
         scala)
             # Scala: Download from GitHub Releases
-            cat > Dockerfile-2 << EOF
+            cat > Dockerfile.release << EOF
 FROM eclipse-temurin:11-jre-alpine AS build
 ARG RELEASE=latest
 RUN echo "WARNING: RELEASE=latest is not reproducible; pass a pinned release tag" >&2
@@ -5254,14 +5288,14 @@ ${HEALTHCHECK_BLOCK}
 ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["java", "-jar", "/app/app.jar"]
 EOF
-            echo "Created: Dockerfile-2 (Scala - GitHub Releases)"
+            echo "Created: Dockerfile.release (Scala - GitHub Releases)"
             ;;
         
         elixir)
             # Elixir: Download mix-release tarball from GitHub Releases.
             # (Hex archive.install + phx.server can't boot without app source;
-            # the tarball runs the same /app/bin/<release> start as Dockerfile-1.)
-            cat > Dockerfile-2 << EOF
+            # the tarball runs the same /app/bin/<release> start as Dockerfile.)
+            cat > Dockerfile.release << EOF
 FROM alpine:${ALPINE_VER} AS build
 ARG RELEASE=latest
 RUN echo "WARNING: RELEASE=latest is not reproducible; pass a pinned release tag" >&2
@@ -5299,12 +5333,12 @@ ${HEALTHCHECK_BLOCK}
 ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["/app/bin/${RELEASE_NAME}", "start"]
 EOF
-            echo "Created: Dockerfile-2 (Elixir - GitHub Releases)"
+            echo "Created: Dockerfile.release (Elixir - GitHub Releases)"
             ;;
         
         clojure)
             # Clojure: Download from GitHub Releases
-            cat > Dockerfile-2 << EOF
+            cat > Dockerfile.release << EOF
 FROM eclipse-temurin:11-jre-alpine AS build
 ARG RELEASE=latest
 RUN echo "WARNING: RELEASE=latest is not reproducible; pass a pinned release tag" >&2
@@ -5346,7 +5380,7 @@ ${HEALTHCHECK_BLOCK}
 ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["java", "-jar", "/app/app.jar"]
 EOF
-            echo "Created: Dockerfile-2 (Clojure - GitHub Releases)"
+            echo "Created: Dockerfile.release (Clojure - GitHub Releases)"
             ;;
         
         haskell)
@@ -5358,7 +5392,7 @@ EOF
                 [ -n "$BINARY_NAME" ] && break
             done
             if [ -z "$BINARY_NAME" ]; then BINARY_NAME=$(basename "$(pwd)"); fi
-            cat > Dockerfile-2 << EOF
+            cat > Dockerfile.release << EOF
 FROM alpine:3.24.1 AS build
 ARG TARGETARCH
 ARG RELEASE=latest
@@ -5425,25 +5459,26 @@ ${HEALTHCHECK_BLOCK}
 ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["${BINARY_NAME}"]
 EOF
-            echo "Created: Dockerfile-2 (Haskell - GitHub Releases)"
+            echo "Created: Dockerfile.release (Haskell - GitHub Releases)"
             ;;
     esac
 fi
 
 # ==========================================
-if [ -f Dockerfile-2 ]; then
-    sed -i -E "s/(\"--port\", \")[0-9]+/\1${PORT}/" Dockerfile-2
-    sed -i -E "s/listen [0-9]+;/listen ${PORT};/g" Dockerfile-2
+if [ -f Dockerfile.release ]; then
+    sed -i -E "s/(\"--port\", \")[0-9]+/\1${PORT}/" Dockerfile.release
+    sed -i -E "s/listen [0-9]+;/listen ${PORT};/g" Dockerfile.release
     if [ "${FRAMEWORK:-}" = "aspnet" ]; then
-        sed -i -E "s#(ASPNETCORE_URLS=http://\\+:)[0-9]+#\1${PORT}#" Dockerfile-2
+        sed -i -E "s#(ASPNETCORE_URLS=http://\\+:)[0-9]+#\1${PORT}#" Dockerfile.release
     fi
 fi
 
-# GENERATE .dockerignore-2 (for Dockerfile-2)
+# GENERATE Dockerfile.release.dockerignore (for Dockerfile.release)
 # ==========================================
 
-if [ -f "Dockerfile-2" ]; then
-    cat > .dockerignore-2 << 'DOCKERIGNORE_EOF'
+stamp_generated Dockerfile.release
+if [ -f "Dockerfile.release" ]; then
+    cat > Dockerfile.release.dockerignore << 'DOCKERIGNORE_EOF'
 .git
 .gitignore
 README.md
@@ -5452,10 +5487,9 @@ docs/
 tests/
 test/
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
-.dockerignore-2
+Dockerfile.release
+.dockerignore
+Dockerfile.release.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -5522,24 +5556,34 @@ DOCKERIGNORE_EOF
     # stay out here exactly as in -1 (same guard, no duplicates).
     for _sec in .npmrc pip.conf .pypirc .netrc auth.json settings.xml .bundle/config; do
         if [ -f "$_sec" ]; then
-            grep -qxF "$_sec" .dockerignore-2 2>/dev/null || printf '%s\n' "$_sec" >> .dockerignore-2
+            grep -qxF "$_sec" Dockerfile.release.dockerignore 2>/dev/null || printf '%s\n' "$_sec" >> Dockerfile.release.dockerignore
         fi
     done
-    echo "Created: .dockerignore-2"
+    stamp_generated Dockerfile.release.dockerignore
+    echo "Created: Dockerfile.release.dockerignore"
 fi
 
 echo ""
-echo "Created: Dockerfile-1"
-if [ -f "Dockerfile-2" ]; then
-    echo "Created: Dockerfile-2 (download prebuilt binary)"
+echo "Created: Dockerfile"
+if [ -f "Dockerfile.release" ]; then
+    echo "Created: Dockerfile.release (download prebuilt binary)"
 fi
-echo "Created: .dockerignore-1"
+echo "Created: .dockerignore"
+if [ "$LEGACY_NAMES" = "1" ] && [ "$DRY_RUN" != "1" ] && [ "$CHECK_MODE" != "1" ]; then
+    for _pair in "Dockerfile Dockerfile-1" ".dockerignore .dockerignore-1"; do
+        set -- $_pair
+        if [ -f "$1" ]; then
+            cp -f "$1" "$2"
+            echo "Deprecated alias: $2 (use $1; old names are removed in a future release)"
+        fi
+    done
+fi
 
 # CHECK FINALIZE (bug-051): D1 groups were compared above; D2 + ignore-2 were
 # just regenerated (when a repo source exists) - diff them against the
 # precheck baselines, restore every original, then report once.
 if [ "$CHECK_MODE" = "1" ]; then
-    for _cf in Dockerfile-2 .dockerignore-2; do
+    for _cf in Dockerfile.release Dockerfile.release.dockerignore; do
         if [ -f "${_cf}.precheck" ]; then
             if [ ! -f "$_cf" ]; then
                 echo "DRIFT ${_cf}: baseline existed but was not regenerated this run"
@@ -5552,7 +5596,7 @@ if [ "$CHECK_MODE" = "1" ]; then
     done
     check_restore
     if [ "$_drift" = "0" ]; then
-        echo "CHECK OK: Dockerfile-1 + Dockerfile-2 match current detection"
+        echo "CHECK OK: Dockerfile + Dockerfile.release match current detection"
         exit 0
     else
         echo "CHECK FAILED: ${_drift} drifted group(s) - run without --check to regenerate"
@@ -5560,23 +5604,6 @@ if [ "$CHECK_MODE" = "1" ]; then
     fi
 fi
 
-# Docker only reads .dockerignore (not -1/-2). Activate the right one.
-# Default: Dockerfile-1 build uses .dockerignore-1. NEXT STEPS shows the cp for Dockerfile-2.
-# Never destroy the user's own .dockerignore without backup.
-if [ "$CHECK_MODE" != "1" ]; then
-if [ -f ".dockerignore" ] && ! cmp -s .dockerignore-1 .dockerignore; then
-    # Keep the FIRST backup: re-backing-up every run would silently replace
-    # the user's true original with our own generated file on the 2nd run.
-    if [ ! -f ".dockerignore.bak" ]; then
-        cp -f .dockerignore .dockerignore.bak
-        echo "Backed up your .dockerignore to .dockerignore.bak"
-    else
-        echo "[WARN] .dockerignore.bak already exists - your original stays there, not overwritten"
-    fi
-fi
-cp -f .dockerignore-1 .dockerignore
-echo "Activated: .dockerignore (from .dockerignore-1)"
-fi
 echo ""
 
 # F4: optional compose.yaml from detected values. Backing services (detected by
@@ -5595,7 +5622,7 @@ if [ "$WANT_COMPOSE" = "1" ]; then
     fi
     COMPOSE_APP_PORTS=""
     if [ "${CLIENT_SHAPE:-0}" != "1" ]; then
-        _compose_expose="$(awk '$1 == "EXPOSE" { for (i = 2; i <= NF; i++) print $i }' Dockerfile-1 2>/dev/null || true)"
+        _compose_expose="$(awk '$1 == "EXPOSE" { for (i = 2; i <= NF; i++) print $i }' Dockerfile 2>/dev/null || true)"
         [ -n "$_compose_expose" ] || _compose_expose="${PORT}"
         _compose_ports_list=""
         for _compose_port in $_compose_expose; do
@@ -5613,7 +5640,7 @@ ${_compose_ports_list}"
         fi
     fi
     # Private registries need secrets at compose build time too (else the
-    # BuildKit mounts in Dockerfile-1 fail). Same id table as NEXT STEPS.
+    # BuildKit mounts in Dockerfile fail). Same id table as NEXT STEPS.
     COMPOSE_BUILD_SECRETS=""
     COMPOSE_TOP_SECRETS=""
     for _s in $REGISTRY_NOTICE; do
@@ -5787,11 +5814,11 @@ $COMPOSE_DEPENDS"
 $COMPOSE_TOP_VOLS"
     fi
     # bug-052: guessed /health would 404 forever inside the container too -
-    # omit the compose healthcheck exactly like Dockerfile-1 omits HEALTHCHECK
+    # omit the compose healthcheck exactly like Dockerfile omits HEALTHCHECK
     # (same HEALTH_GUESSED_FLAG honesty rule; depends_on still uses
     # service_started for the app's own dependents via DBC_SERVICES).
     if [ "${HEALTH_GUESSED_FLAG:-0}" = "1" ]; then
-        COMPOSE_APP_HEALTH="    # healthcheck omitted: no health route found in source (see Dockerfile-1 comment)
+        COMPOSE_APP_HEALTH="    # healthcheck omitted: no health route found in source (see Dockerfile comment)
 "
     else
         COMPOSE_APP_HEALTH="    healthcheck:
@@ -5834,7 +5861,7 @@ services:
     container_name: ${_img}
     build:
       context: .
-      dockerfile: Dockerfile-1
+      dockerfile: Dockerfile
 ${COMPOSE_SECRETS_BLOCK}${COMPOSE_APP_ARGS}${COMPOSE_APP_ENV}${COMPOSE_APP_PORTS}${COMPOSE_APP_VOLS}    restart: unless-stopped
 ${COMPOSE_APP_HEALTH}${COMPOSE_DEPENDS}
 EOF
@@ -5905,24 +5932,24 @@ echo ""
 # ==========================================
 
 echo "=========================================="
-echo "DOCKERFILE CONTENT (Dockerfile-1)"
+echo "DOCKERFILE CONTENT (Dockerfile)"
 echo "=========================================="
 echo ""
-cat Dockerfile-1
+cat Dockerfile
 echo ""
 
-if [ -f "Dockerfile-2" ]; then
+if [ -f "Dockerfile.release" ]; then
     echo "=========================================="
-    echo "DOCKERFILE CONTENT (Dockerfile-2)"
-    echo "=========================================="
-    echo ""
-    cat Dockerfile-2
-    echo ""
-    echo "=========================================="
-    echo ".dockerignore-2 CONTENT"
+    echo "DOCKERFILE CONTENT (Dockerfile.release)"
     echo "=========================================="
     echo ""
-    cat .dockerignore-2
+    cat Dockerfile.release
+    echo ""
+    echo "=========================================="
+    echo "Dockerfile.release.dockerignore CONTENT"
+    echo "=========================================="
+    echo ""
+    cat Dockerfile.release.dockerignore
     echo ""
 fi
 
@@ -5969,22 +5996,22 @@ echo "=========================================="
 echo "NEXT STEPS"
 echo "=========================================="
 echo ""
-echo "  Dockerfile-1 (build from source):"
+echo "  Dockerfile (build from source):"
 if [ -n "$REGISTRY_NOTICE" ]; then
     # SECRET_FLAGS computed once in D1c (same ids as the mounts above).
-    echo "    docker build$SECRET_FLAGS -t my-app:1 -f Dockerfile-1 ."
+    echo "    docker build$SECRET_FLAGS -t my-app:1 -f Dockerfile ."
     echo "    (private registry files used: $REGISTRY_NOTICE- never baked into the image)"
 else
-    echo "    docker build -t my-app:1 -f Dockerfile-1 ."
+    echo "    docker build -t my-app:1 -f Dockerfile ."
 fi
 echo "    docker run -d -p ${PORT}:${PORT} --name my-app my-app:1"
 if [ -n "${ENV_ARG_NAMES:-}" ]; then
     echo "    (detected env names:${ENV_ARG_NAMES} - pass values with --build-arg NAME=value or -e NAME=value)"
 fi
 echo ""
-if [ -f "Dockerfile-2" ]; then
-    echo "  Dockerfile-2 (download prebuilt binary):"
-    echo "    cp .dockerignore-2 .dockerignore && docker build -t my-app:2 -f Dockerfile-2 ."
+if [ -f "Dockerfile.release" ]; then
+    echo "  Dockerfile.release (download prebuilt binary):"
+    echo "    cp Dockerfile.release.dockerignore .dockerignore && docker build -t my-app:2 -f Dockerfile.release ."
     echo "    docker run -d -p ${PORT}:${PORT} --name my-app my-app:2"
     echo ""
 fi
@@ -6027,17 +6054,17 @@ elif command -v docker >/dev/null 2>&1; then
     if [ -n "$_check_cmd" ]; then
         # word splitting intended: _check_cmd holds the command + flag
         # shellcheck disable=SC2086
-        if $_check_cmd -f Dockerfile-1 . >/dev/null 2>&1; then
-            echo "[PASS] docker build --check: Dockerfile-1 OK"
+        if $_check_cmd -f Dockerfile . >/dev/null 2>&1; then
+            echo "[PASS] docker build --check: Dockerfile OK"
         else
-            echo "[WARN] docker build --check flagged Dockerfile-1 (run it yourself to see why)"
+            echo "[WARN] docker build --check flagged Dockerfile (run it yourself to see why)"
         fi
-        if [ -f "Dockerfile-2" ]; then
+        if [ -f "Dockerfile.release" ]; then
             # shellcheck disable=SC2086
-            if $_check_cmd -f Dockerfile-2 . >/dev/null 2>&1; then
-                echo "[PASS] docker build --check: Dockerfile-2 OK"
+            if $_check_cmd -f Dockerfile.release . >/dev/null 2>&1; then
+                echo "[PASS] docker build --check: Dockerfile.release OK"
             else
-                echo "[WARN] docker build --check flagged Dockerfile-2 (run it yourself to see why)"
+                echo "[WARN] docker build --check flagged Dockerfile.release (run it yourself to see why)"
             fi
         fi
     else
@@ -6049,25 +6076,25 @@ fi
 # hadolint on the output (report only). Accepted on purpose:
 # - pin rules DL3018/DL3008/DL3033: pinned apk/apt versions rot when repos
 #   update and break builds worse than floating ones; bases stay pinned instead
-# - DL4006 in Dockerfile-2 download plumbing: busybox ash has NO pipefail, and
+# - DL4006 in Dockerfile.release download plumbing: busybox ash has NO pipefail, and
 #   every piped stage is null-checked on the next line (silent failure impossible)
 if [ "${SKIP_CHECKS:-0}" = "1" ]; then
     echo "(--fast: skipping hadolint)"
 elif command -v hadolint >/dev/null 2>&1; then
     _hl_filter() { grep -v "DL3018\|DL3008\|DL3033" | grep -v "DL4006" || true; }
-    _hl_out=$(hadolint --no-fail -f gnu Dockerfile-1 2>/dev/null | _hl_filter)
+    _hl_out=$(hadolint --no-fail -f gnu Dockerfile 2>/dev/null | _hl_filter)
     if [ -z "$_hl_out" ]; then
-        echo "[PASS] hadolint: Dockerfile-1 clean (besides accepted rules)"
+        echo "[PASS] hadolint: Dockerfile clean (besides accepted rules)"
     else
-        echo "[WARN] hadolint found issues in Dockerfile-1:"
+        echo "[WARN] hadolint found issues in Dockerfile:"
         echo "$_hl_out" | head -5
     fi
-    if [ -f "Dockerfile-2" ]; then
-        _hl_out2=$(hadolint --no-fail -f gnu Dockerfile-2 2>/dev/null | _hl_filter)
+    if [ -f "Dockerfile.release" ]; then
+        _hl_out2=$(hadolint --no-fail -f gnu Dockerfile.release 2>/dev/null | _hl_filter)
         if [ -z "$_hl_out2" ]; then
-            echo "[PASS] hadolint: Dockerfile-2 clean (besides accepted rules)"
+            echo "[PASS] hadolint: Dockerfile.release clean (besides accepted rules)"
         else
-            echo "[WARN] hadolint found issues in Dockerfile-2:"
+            echo "[WARN] hadolint found issues in Dockerfile.release:"
             echo "$_hl_out2" | head -5
         fi
     fi

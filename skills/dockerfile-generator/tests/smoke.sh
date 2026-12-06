@@ -703,166 +703,166 @@ assert_contains "$LAST_LOG" "kiro" "installer list includes Kiro"
 
 PY_FIX="$TMP/fixtures/python"
 make_python "$PY_FIX"
-run_ok "python: Dockerfile-1 generation" bash "$ROOT/scripts/generate.sh" \
+run_ok "python: Dockerfile generation" bash "$ROOT/scripts/generate.sh" \
     --project "$PY_FIX" --no-dockerfile-2 --fast
-assert_file "$PY_FIX/Dockerfile-1" "python: Dockerfile-1 written"
-assert_any_file "python: dockerignore written" "$PY_FIX/.dockerignore" "$PY_FIX/.dockerignore-1"
-assert_contains "$PY_FIX/Dockerfile-1" "FROM python" "python: Python base image selected"
-assert_contains "$PY_FIX/Dockerfile-1" "USER " "python: runs as a non-root user"
-assert_dockerfile_sane "$PY_FIX/Dockerfile-1" "python"
-assert_matches "$PY_FIX/Dockerfile-1" '^# docker run --rm -p [0-9]+:[0-9]+ ' "python: run flags precede image"
-assert_contains "$PY_FIX/.dockerignore-1" ".git" "python: dockerignore excludes .git"
-assert_contains "$PY_FIX/.dockerignore-1" "Dockerfile-1" "python: dockerignore excludes Dockerfile-1"
-assert_not_exists "$PY_FIX/Dockerfile-2" "python: --no-dockerfile-2 omits Dockerfile-2"
+assert_file "$PY_FIX/Dockerfile" "python: Dockerfile written"
+assert_any_file "python: dockerignore written" "$PY_FIX/.dockerignore" "$PY_FIX/.dockerignore"
+assert_contains "$PY_FIX/Dockerfile" "FROM python" "python: Python base image selected"
+assert_contains "$PY_FIX/Dockerfile" "USER " "python: runs as a non-root user"
+assert_dockerfile_sane "$PY_FIX/Dockerfile" "python"
+assert_matches "$PY_FIX/Dockerfile" '^# docker run --rm -p [0-9]+:[0-9]+ ' "python: run flags precede image"
+assert_contains "$PY_FIX/.dockerignore" ".git" "python: dockerignore excludes .git"
+assert_contains "$PY_FIX/.dockerignore" "Dockerfile" "python: dockerignore excludes Dockerfile"
+assert_not_exists "$PY_FIX/Dockerfile.release" "python: --no-dockerfile-2 omits Dockerfile.release"
 
 # The cheat-sheet must put -e and -p before the image for env-using apps.
 ENV_FIX="$TMP/fixtures/python-env"
 make_python_env "$ENV_FIX"
-run_ok "python env: Dockerfile-1 generation" bash "$ROOT/scripts/generate.sh" \
+run_ok "python env: Dockerfile generation" bash "$ROOT/scripts/generate.sh" \
     --project "$ENV_FIX" --no-dockerfile-2 --fast
-assert_contains "$ENV_FIX/Dockerfile-1" "#  -e API_KEY=..." "python env: -e cheat-sheet line"
-assert_line_before "$ENV_FIX/Dockerfile-1" '^#  -e API_KEY=' '^#   -p ' \
+assert_contains "$ENV_FIX/Dockerfile" "#  -e API_KEY=..." "python env: -e cheat-sheet line"
+assert_line_before "$ENV_FIX/Dockerfile" '^#  -e API_KEY=' '^#   -p ' \
     "python env: -e precedes -p"
-assert_line_before "$ENV_FIX/Dockerfile-1" '^#   -p ' '^#   python-env:1' \
+assert_line_before "$ENV_FIX/Dockerfile" '^#   -p ' '^#   python-env:1' \
     "python env: -p precedes image"
-assert_not_matches "$ENV_FIX/Dockerfile-1" '^# docker run --rm [^ ]+:1 ' \
+assert_not_matches "$ENV_FIX/Dockerfile" '^# docker run --rm [^ ]+:1 ' \
     "python env: image is not before flags"
 
 ENV_LEGACY_FIX="$TMP/fixtures/python-env-legacy"
 make_python_env "$ENV_LEGACY_FIX"
 run_ok "legacy env: compose generation" bash "$ROOT/scripts/generate.sh" \
     --project "$ENV_LEGACY_FIX" --compose --fast
-assert_line_before "$ENV_LEGACY_FIX/Dockerfile-1" '^#  -e API_KEY=' '^#   -p ' \
+assert_line_before "$ENV_LEGACY_FIX/Dockerfile" '^#  -e API_KEY=' '^#   -p ' \
     "legacy env: -e precedes -p"
-assert_line_before "$ENV_LEGACY_FIX/Dockerfile-1" '^#   -p ' '^#   python-env-legacy:1' \
+assert_line_before "$ENV_LEGACY_FIX/Dockerfile" '^#   -p ' '^#   python-env-legacy:1' \
     "legacy env: -p precedes image"
-assert_not_matches "$ENV_LEGACY_FIX/Dockerfile-1" '^# docker run --rm [^ ]+:1 ' \
+assert_not_matches "$ENV_LEGACY_FIX/Dockerfile" '^# docker run --rm [^ ]+:1 ' \
     "legacy env: image is not before flags"
 
 GO_FIX="$TMP/fixtures/go"
 make_go "$GO_FIX"
-run_ok "go: Dockerfile-1 generation" bash "$ROOT/scripts/generate.sh" \
+run_ok "go: Dockerfile generation" bash "$ROOT/scripts/generate.sh" \
     --project "$GO_FIX" --no-dockerfile-2 --fast
-assert_file "$GO_FIX/Dockerfile-1" "go: Dockerfile-1 written"
-assert_contains "$GO_FIX/Dockerfile-1" "FROM golang" "go: Go builder image selected"
-assert_contains "$GO_FIX/Dockerfile-1" "USER " "go: runs as a non-root user"
-assert_dockerfile_sane "$GO_FIX/Dockerfile-1" "go"
+assert_file "$GO_FIX/Dockerfile" "go: Dockerfile written"
+assert_contains "$GO_FIX/Dockerfile" "FROM golang" "go: Go builder image selected"
+assert_contains "$GO_FIX/Dockerfile" "USER " "go: runs as a non-root user"
+assert_dockerfile_sane "$GO_FIX/Dockerfile" "go"
 
 NODE_FIX="$TMP/fixtures/node"
 make_node "$NODE_FIX"
-run_ok "node: Dockerfile-1 generation" bash "$ROOT/scripts/generate.sh" \
+run_ok "node: Dockerfile generation" bash "$ROOT/scripts/generate.sh" \
     --project "$NODE_FIX" --no-dockerfile-2 --fast
-assert_file "$NODE_FIX/Dockerfile-1" "node: Dockerfile-1 written"
-assert_contains "$NODE_FIX/Dockerfile-1" "FROM node" "node: Node base image selected"
-assert_contains "$NODE_FIX/Dockerfile-1" "USER " "node: runs as a non-root user"
-assert_dockerfile_sane "$NODE_FIX/Dockerfile-1" "node"
+assert_file "$NODE_FIX/Dockerfile" "node: Dockerfile written"
+assert_contains "$NODE_FIX/Dockerfile" "FROM node" "node: Node base image selected"
+assert_contains "$NODE_FIX/Dockerfile" "USER " "node: runs as a non-root user"
+assert_dockerfile_sane "$NODE_FIX/Dockerfile" "node"
 
 RUST_FIX="$TMP/fixtures/rust"
 make_rust "$RUST_FIX"
-run_ok "rust: Dockerfile-1 generation" bash "$ROOT/scripts/generate.sh" \
+run_ok "rust: Dockerfile generation" bash "$ROOT/scripts/generate.sh" \
     --project "$RUST_FIX" --no-dockerfile-2 --fast
-assert_file "$RUST_FIX/Dockerfile-1" "rust: Dockerfile-1 written"
-assert_contains "$RUST_FIX/Dockerfile-1" "FROM rust" "rust: Rust builder image selected"
-assert_contains "$RUST_FIX/Dockerfile-1" "USER " "rust: runs as a non-root user"
-assert_dockerfile_sane "$RUST_FIX/Dockerfile-1" "rust"
+assert_file "$RUST_FIX/Dockerfile" "rust: Dockerfile written"
+assert_contains "$RUST_FIX/Dockerfile" "FROM rust" "rust: Rust builder image selected"
+assert_contains "$RUST_FIX/Dockerfile" "USER " "rust: runs as a non-root user"
+assert_dockerfile_sane "$RUST_FIX/Dockerfile" "rust"
 
 JAVA_FIX="$TMP/fixtures/java"
 make_java "$JAVA_FIX"
-run_ok "java: Dockerfile-1 generation" bash "$ROOT/scripts/generate.sh" \
+run_ok "java: Dockerfile generation" bash "$ROOT/scripts/generate.sh" \
     --project "$JAVA_FIX" --no-dockerfile-2 --fast
-assert_file "$JAVA_FIX/Dockerfile-1" "java: Dockerfile-1 written"
-assert_contains "$JAVA_FIX/Dockerfile-1" "FROM " "java: a base image is selected"
-assert_contains "$JAVA_FIX/Dockerfile-1" "USER " "java: runs as a non-root user"
-assert_dockerfile_sane "$JAVA_FIX/Dockerfile-1" "java"
+assert_file "$JAVA_FIX/Dockerfile" "java: Dockerfile written"
+assert_contains "$JAVA_FIX/Dockerfile" "FROM " "java: a base image is selected"
+assert_contains "$JAVA_FIX/Dockerfile" "USER " "java: runs as a non-root user"
+assert_dockerfile_sane "$JAVA_FIX/Dockerfile" "java"
 
 KOTLIN_FIX="$TMP/fixtures/kotlin"
 make_kotlin "$KOTLIN_FIX"
-run_ok "kotlin: Dockerfile-1 generation" bash "$ROOT/scripts/generate.sh" \
+run_ok "kotlin: Dockerfile generation" bash "$ROOT/scripts/generate.sh" \
     --project "$KOTLIN_FIX" --no-dockerfile-2 --fast
-assert_file "$KOTLIN_FIX/Dockerfile-1" "kotlin: Dockerfile-1 written"
-assert_contains "$KOTLIN_FIX/Dockerfile-1" "FROM gradle" "kotlin: Gradle builder selected"
-assert_contains "$KOTLIN_FIX/Dockerfile-1" "USER " "kotlin: runs as a non-root user"
-assert_dockerfile_sane "$KOTLIN_FIX/Dockerfile-1" "kotlin"
+assert_file "$KOTLIN_FIX/Dockerfile" "kotlin: Dockerfile written"
+assert_contains "$KOTLIN_FIX/Dockerfile" "FROM gradle" "kotlin: Gradle builder selected"
+assert_contains "$KOTLIN_FIX/Dockerfile" "USER " "kotlin: runs as a non-root user"
+assert_dockerfile_sane "$KOTLIN_FIX/Dockerfile" "kotlin"
 
 RUBY_FIX="$TMP/fixtures/ruby"
 make_ruby "$RUBY_FIX"
-run_ok "ruby: Dockerfile-1 generation" bash "$ROOT/scripts/generate.sh" \
+run_ok "ruby: Dockerfile generation" bash "$ROOT/scripts/generate.sh" \
     --project "$RUBY_FIX" --no-dockerfile-2 --fast
-assert_file "$RUBY_FIX/Dockerfile-1" "ruby: Dockerfile-1 written"
-assert_contains "$RUBY_FIX/Dockerfile-1" "FROM ruby" "ruby: Ruby base image selected"
-assert_contains "$RUBY_FIX/Dockerfile-1" "USER " "ruby: runs as a non-root user"
-assert_dockerfile_sane "$RUBY_FIX/Dockerfile-1" "ruby"
+assert_file "$RUBY_FIX/Dockerfile" "ruby: Dockerfile written"
+assert_contains "$RUBY_FIX/Dockerfile" "FROM ruby" "ruby: Ruby base image selected"
+assert_contains "$RUBY_FIX/Dockerfile" "USER " "ruby: runs as a non-root user"
+assert_dockerfile_sane "$RUBY_FIX/Dockerfile" "ruby"
 
 CSHARP_FIX="$TMP/fixtures/csharp"
 make_csharp "$CSHARP_FIX"
-run_ok "csharp: Dockerfile-1 generation" bash "$ROOT/scripts/generate.sh" \
+run_ok "csharp: Dockerfile generation" bash "$ROOT/scripts/generate.sh" \
     --project "$CSHARP_FIX" --no-dockerfile-2 --fast
-assert_file "$CSHARP_FIX/Dockerfile-1" "csharp: Dockerfile-1 written"
-assert_contains "$CSHARP_FIX/Dockerfile-1" "FROM mcr.microsoft.com/dotnet/sdk" "csharp: .NET SDK builder selected"
-assert_contains "$CSHARP_FIX/Dockerfile-1" "USER " "csharp: runs as a non-root user"
-assert_dockerfile_sane "$CSHARP_FIX/Dockerfile-1" "csharp"
+assert_file "$CSHARP_FIX/Dockerfile" "csharp: Dockerfile written"
+assert_contains "$CSHARP_FIX/Dockerfile" "FROM mcr.microsoft.com/dotnet/sdk" "csharp: .NET SDK builder selected"
+assert_contains "$CSHARP_FIX/Dockerfile" "USER " "csharp: runs as a non-root user"
+assert_dockerfile_sane "$CSHARP_FIX/Dockerfile" "csharp"
 
 PHP_FIX="$TMP/fixtures/php"
 make_php "$PHP_FIX"
-run_ok "php: Dockerfile-1 generation" bash "$ROOT/scripts/generate.sh" \
+run_ok "php: Dockerfile generation" bash "$ROOT/scripts/generate.sh" \
     --project "$PHP_FIX" --no-dockerfile-2 --fast
-assert_file "$PHP_FIX/Dockerfile-1" "php: Dockerfile-1 written"
-assert_contains "$PHP_FIX/Dockerfile-1" "FROM php" "php: PHP base image selected"
-assert_contains "$PHP_FIX/Dockerfile-1" "USER " "php: runs as a non-root user"
-assert_dockerfile_sane "$PHP_FIX/Dockerfile-1" "php" 1
+assert_file "$PHP_FIX/Dockerfile" "php: Dockerfile written"
+assert_contains "$PHP_FIX/Dockerfile" "FROM php" "php: PHP base image selected"
+assert_contains "$PHP_FIX/Dockerfile" "USER " "php: runs as a non-root user"
+assert_dockerfile_sane "$PHP_FIX/Dockerfile" "php" 1
 
 SWIFT_FIX="$TMP/fixtures/swift"
 make_swift "$SWIFT_FIX"
-run_ok "swift: Dockerfile-1 generation" bash "$ROOT/scripts/generate.sh" \
+run_ok "swift: Dockerfile generation" bash "$ROOT/scripts/generate.sh" \
     --project "$SWIFT_FIX" --no-dockerfile-2 --fast
-assert_file "$SWIFT_FIX/Dockerfile-1" "swift: Dockerfile-1 written"
-assert_contains "$SWIFT_FIX/Dockerfile-1" "FROM swift" "swift: Swift base image selected"
-assert_contains "$SWIFT_FIX/Dockerfile-1" "USER " "swift: runs as a non-root user"
-assert_dockerfile_sane "$SWIFT_FIX/Dockerfile-1" "swift"
+assert_file "$SWIFT_FIX/Dockerfile" "swift: Dockerfile written"
+assert_contains "$SWIFT_FIX/Dockerfile" "FROM swift" "swift: Swift base image selected"
+assert_contains "$SWIFT_FIX/Dockerfile" "USER " "swift: runs as a non-root user"
+assert_dockerfile_sane "$SWIFT_FIX/Dockerfile" "swift"
 
 SCALA_FIX="$TMP/fixtures/scala"
 make_scala "$SCALA_FIX"
-run_ok "scala: Dockerfile-1 generation" bash "$ROOT/scripts/generate.sh" \
+run_ok "scala: Dockerfile generation" bash "$ROOT/scripts/generate.sh" \
     --project "$SCALA_FIX" --no-dockerfile-2 --fast
-assert_file "$SCALA_FIX/Dockerfile-1" "scala: Dockerfile-1 written"
-assert_contains "$SCALA_FIX/Dockerfile-1" "FROM eclipse-temurin" "scala: JVM runtime selected"
-assert_contains "$SCALA_FIX/Dockerfile-1" "USER " "scala: runs as a non-root user"
-assert_dockerfile_sane "$SCALA_FIX/Dockerfile-1" "scala"
+assert_file "$SCALA_FIX/Dockerfile" "scala: Dockerfile written"
+assert_contains "$SCALA_FIX/Dockerfile" "FROM eclipse-temurin" "scala: JVM runtime selected"
+assert_contains "$SCALA_FIX/Dockerfile" "USER " "scala: runs as a non-root user"
+assert_dockerfile_sane "$SCALA_FIX/Dockerfile" "scala"
 
 ELIXIR_FIX="$TMP/fixtures/elixir"
 make_elixir "$ELIXIR_FIX"
-run_ok "elixir: Dockerfile-1 generation" bash "$ROOT/scripts/generate.sh" \
+run_ok "elixir: Dockerfile generation" bash "$ROOT/scripts/generate.sh" \
     --project "$ELIXIR_FIX" --no-dockerfile-2 --fast
-assert_file "$ELIXIR_FIX/Dockerfile-1" "elixir: Dockerfile-1 written"
-assert_contains "$ELIXIR_FIX/Dockerfile-1" "FROM elixir" "elixir: Elixir builder selected"
-assert_contains "$ELIXIR_FIX/Dockerfile-1" "USER " "elixir: runs as a non-root user"
-assert_dockerfile_sane "$ELIXIR_FIX/Dockerfile-1" "elixir"
+assert_file "$ELIXIR_FIX/Dockerfile" "elixir: Dockerfile written"
+assert_contains "$ELIXIR_FIX/Dockerfile" "FROM elixir" "elixir: Elixir builder selected"
+assert_contains "$ELIXIR_FIX/Dockerfile" "USER " "elixir: runs as a non-root user"
+assert_dockerfile_sane "$ELIXIR_FIX/Dockerfile" "elixir"
 
 CLOJURE_FIX="$TMP/fixtures/clojure"
 make_clojure "$CLOJURE_FIX"
-run_ok "clojure: Dockerfile-1 generation" bash "$ROOT/scripts/generate.sh" \
+run_ok "clojure: Dockerfile generation" bash "$ROOT/scripts/generate.sh" \
     --project "$CLOJURE_FIX" --no-dockerfile-2 --fast
-assert_file "$CLOJURE_FIX/Dockerfile-1" "clojure: Dockerfile-1 written"
-assert_contains "$CLOJURE_FIX/Dockerfile-1" "FROM clojure" "clojure: Clojure builder selected"
-assert_contains "$CLOJURE_FIX/Dockerfile-1" "USER " "clojure: runs as a non-root user"
-assert_dockerfile_sane "$CLOJURE_FIX/Dockerfile-1" "clojure"
+assert_file "$CLOJURE_FIX/Dockerfile" "clojure: Dockerfile written"
+assert_contains "$CLOJURE_FIX/Dockerfile" "FROM clojure" "clojure: Clojure builder selected"
+assert_contains "$CLOJURE_FIX/Dockerfile" "USER " "clojure: runs as a non-root user"
+assert_dockerfile_sane "$CLOJURE_FIX/Dockerfile" "clojure"
 
 HASKELL_FIX="$TMP/fixtures/haskell"
 make_haskell "$HASKELL_FIX"
-run_ok "haskell: Dockerfile-1 generation" bash "$ROOT/scripts/generate.sh" \
+run_ok "haskell: Dockerfile generation" bash "$ROOT/scripts/generate.sh" \
     --project "$HASKELL_FIX" --no-dockerfile-2 --fast
-assert_file "$HASKELL_FIX/Dockerfile-1" "haskell: Dockerfile-1 written"
-assert_contains "$HASKELL_FIX/Dockerfile-1" "FROM haskell" "haskell: Haskell base image selected"
-assert_contains "$HASKELL_FIX/Dockerfile-1" "USER " "haskell: runs as a non-root user"
-assert_dockerfile_sane "$HASKELL_FIX/Dockerfile-1" "haskell"
+assert_file "$HASKELL_FIX/Dockerfile" "haskell: Dockerfile written"
+assert_contains "$HASKELL_FIX/Dockerfile" "FROM haskell" "haskell: Haskell base image selected"
+assert_contains "$HASKELL_FIX/Dockerfile" "USER " "haskell: runs as a non-root user"
+assert_dockerfile_sane "$HASKELL_FIX/Dockerfile" "haskell"
 
 SPA_FIX="$TMP/fixtures/spa"
 make_spa "$SPA_FIX"
-run_ok "spa: Dockerfile-1 generation" bash "$ROOT/scripts/generate.sh" \
+run_ok "spa: Dockerfile generation" bash "$ROOT/scripts/generate.sh" \
     --project "$SPA_FIX" --no-dockerfile-2 --fast
-assert_file "$SPA_FIX/Dockerfile-1" "spa: Dockerfile-1 written"
-assert_contains "$SPA_FIX/Dockerfile-1" "FROM nginx" "spa: nginx runtime selected"
-assert_dockerfile_sane "$SPA_FIX/Dockerfile-1" "spa"
+assert_file "$SPA_FIX/Dockerfile" "spa: Dockerfile written"
+assert_contains "$SPA_FIX/Dockerfile" "FROM nginx" "spa: nginx runtime selected"
+assert_dockerfile_sane "$SPA_FIX/Dockerfile" "spa"
 
 # ---------------------------------------------------------------------------
 # Configuration and monorepo modes
@@ -878,7 +878,7 @@ run_ok "config print without writing" bash "$ROOT/scripts/generate.sh" \
     --project "$CONFIG_FIX" --no-dockerfile-2 --fast \
     --config custom.yaml --print-config
 assert_contains "$LAST_LOG" '9999' "config override reaches resolved output"
-assert_not_exists "$CONFIG_FIX/Dockerfile-1" "config print writes no Dockerfile-1"
+assert_not_exists "$CONFIG_FIX/Dockerfile" "config print writes no Dockerfile"
 
 run_ok "environment overrides reach resolved config" env PORT=7777 HEALTH=/ready \
     bash "$ROOT/scripts/generate.sh" --project "$CONFIG_FIX" \
@@ -915,23 +915,23 @@ make_node "$MONO_FIX/frontend"
 make_python "$MONO_FIX/backend"
 run_ok "monorepo --all" bash "$ROOT/scripts/generate.sh" \
     --project "$MONO_FIX" --all --fast
-assert_file "$MONO_FIX/frontend.Dockerfile-1" "monorepo: frontend Dockerfile written"
-assert_file "$MONO_FIX/backend.Dockerfile-1" "monorepo: backend Dockerfile written"
-assert_file "$MONO_FIX/frontend.dockerignore-1" "monorepo: frontend dockerignore written"
-assert_file "$MONO_FIX/backend.dockerignore-1" "monorepo: backend dockerignore written"
-assert_matches "$MONO_FIX/backend.Dockerfile-1" '^# docker run --rm -p [0-9]+:[0-9]+ ' \
+assert_file "$MONO_FIX/frontend.Dockerfile" "monorepo: frontend Dockerfile written"
+assert_file "$MONO_FIX/backend.Dockerfile" "monorepo: backend Dockerfile written"
+assert_file "$MONO_FIX/frontend.dockerignore" "monorepo: frontend dockerignore written"
+assert_file "$MONO_FIX/backend.dockerignore" "monorepo: backend dockerignore written"
+assert_matches "$MONO_FIX/backend.Dockerfile" '^# docker run --rm -p [0-9]+:[0-9]+ ' \
     "monorepo: legacy run flags precede image"
-assert_matches "$MONO_FIX/frontend.Dockerfile-1" '^# docker run --rm -p [0-9]+:[0-9]+ ' \
+assert_matches "$MONO_FIX/frontend.Dockerfile" '^# docker run --rm -p [0-9]+:[0-9]+ ' \
     "monorepo: legacy SPA run flags precede image"
 
-printf '\n# monorepo hand edit\n' >>"$MONO_FIX/frontend.Dockerfile-1"
+printf '\n# monorepo hand edit\n' >>"$MONO_FIX/frontend.Dockerfile"
 run_ok "monorepo regeneration with backup" bash "$ROOT/scripts/generate.sh" \
     --project "$MONO_FIX" --all --fast
 MONO_BACKUP_DIR="$(sed -n 's/^\[dockerfile-generator\] backup: //p' "$LAST_LOG" | head -n 1)"
-assert_file "$MONO_BACKUP_DIR/frontend.Dockerfile-1" "monorepo backup includes frontend Dockerfile"
-assert_contains "$MONO_BACKUP_DIR/frontend.Dockerfile-1" "# monorepo hand edit" \
+assert_file "$MONO_BACKUP_DIR/frontend.Dockerfile" "monorepo backup includes frontend Dockerfile"
+assert_contains "$MONO_BACKUP_DIR/frontend.Dockerfile" "# monorepo hand edit" \
     "monorepo backup preserves the hand edit"
-assert_not_contains "$MONO_FIX/frontend.Dockerfile-1" "# monorepo hand edit" \
+assert_not_contains "$MONO_FIX/frontend.Dockerfile" "# monorepo hand edit" \
     "monorepo regeneration rewrites the generated file"
 
 run_fail "monorepo --all rejects --compose" bash "$ROOT/scripts/generate.sh" \
@@ -946,10 +946,10 @@ DRY_FIX="$TMP/fixtures/dryrun"
 make_python "$DRY_FIX"
 run_ok "dry-run succeeds" bash "$ROOT/scripts/generate.sh" \
     --project "$DRY_FIX" --no-dockerfile-2 --fast --dry-run
-assert_not_exists "$DRY_FIX/Dockerfile-1" "dry-run writes no Dockerfile-1"
-assert_not_exists "$DRY_FIX/Dockerfile-2" "dry-run writes no Dockerfile-2"
+assert_not_exists "$DRY_FIX/Dockerfile" "dry-run writes no Dockerfile"
+assert_not_exists "$DRY_FIX/Dockerfile.release" "dry-run writes no Dockerfile.release"
 
-run_ok "check existing Dockerfile-1" bash "$ROOT/scripts/generate.sh" \
+run_ok "check existing Dockerfile" bash "$ROOT/scripts/generate.sh" \
     --project "$PY_FIX" --check
 assert_contains "$LAST_LOG" "PASS" "check reports PASS"
 
@@ -958,13 +958,13 @@ make_node "$COMPOSE_FIX"
 run_ok "compose generation" bash "$ROOT/scripts/generate.sh" \
     --project "$COMPOSE_FIX" --compose --fast
 assert_file "$COMPOSE_FIX/compose.yaml" "compose: compose.yaml written"
-assert_file "$COMPOSE_FIX/Dockerfile-1" "compose: Dockerfile-1 written"
+assert_file "$COMPOSE_FIX/Dockerfile" "compose: Dockerfile written"
 
 SPACE_FIX="$TMP/fixtures/space project"
 make_python "$SPACE_FIX"
 run_ok "path with spaces" bash "$ROOT/scripts/generate.sh" \
     --project "$SPACE_FIX" --no-dockerfile-2 --fast
-assert_file "$SPACE_FIX/Dockerfile-1" "path with spaces: Dockerfile-1 written"
+assert_file "$SPACE_FIX/Dockerfile" "path with spaces: Dockerfile written"
 
 run_ok "double-dash project path" bash "$ROOT/scripts/generate.sh" \
     -- "$SPACE_FIX" --no-dockerfile-2 --fast --dry-run
@@ -998,15 +998,15 @@ BACKUP_FIX="$TMP/fixtures/backup"
 make_python "$BACKUP_FIX"
 run_ok "backup fixture generation" bash "$ROOT/scripts/generate.sh" \
     --project "$BACKUP_FIX" --no-dockerfile-2 --fast
-printf '\n# hand edit kept by backup\n' >>"$BACKUP_FIX/Dockerfile-1"
+printf '\n# hand edit kept by backup\n' >>"$BACKUP_FIX/Dockerfile"
 run_ok "regeneration with backup" bash "$ROOT/scripts/generate.sh" \
     --project "$BACKUP_FIX" --no-dockerfile-2 --fast
 assert_contains "$LAST_LOG" "backup:" "regeneration reports the backup path"
 BACKUP_DIR="$(sed -n 's/^\[dockerfile-generator\] backup: //p' "$LAST_LOG" | head -n 1)"
-BACKUP_FILE="$BACKUP_DIR/Dockerfile-1"
+BACKUP_FILE="$BACKUP_DIR/Dockerfile"
 assert_file "$BACKUP_FILE" "backup file written"
 assert_contains "$BACKUP_FILE" "# hand edit kept by backup" "backup preserves the hand edit"
-assert_not_contains "$BACKUP_FIX/Dockerfile-1" "# hand edit kept by backup" "regeneration rewrites the generated file"
+assert_not_contains "$BACKUP_FIX/Dockerfile" "# hand edit kept by backup" "regeneration rewrites the generated file"
 
 run_fail "no-clobber refuses to overwrite" bash "$ROOT/scripts/generate.sh" \
     --project "$BACKUP_FIX" --no-dockerfile-2 --fast --no-clobber
@@ -1031,13 +1031,13 @@ CHECK_FIX="$TMP/fixtures/check"
 make_python "$CHECK_FIX"
 run_expect_rc 2 "check without baseline exits 2" bash "$ROOT/scripts/generate.sh" \
     --project "$CHECK_FIX" --check
-assert_contains "$LAST_LOG" "no Dockerfile-1 baseline" "check without baseline explains exit 2"
-assert_not_exists "$CHECK_FIX/Dockerfile-1" "check without baseline writes no Dockerfile-1"
+assert_contains "$LAST_LOG" "no Dockerfile baseline" "check without baseline explains exit 2"
+assert_not_exists "$CHECK_FIX/Dockerfile" "check without baseline writes no Dockerfile"
 run_ok "check baseline generation" bash "$ROOT/scripts/generate.sh" \
     --project "$CHECK_FIX" --no-dockerfile-2 --fast
 awk '{ if ($1 == "EXPOSE") print "EXPOSE 9999"; else print }' \
-    "$CHECK_FIX/Dockerfile-1" >"$CHECK_FIX/Dockerfile-1.tmp"
-mv "$CHECK_FIX/Dockerfile-1.tmp" "$CHECK_FIX/Dockerfile-1"
+    "$CHECK_FIX/Dockerfile" >"$CHECK_FIX/Dockerfile.tmp"
+mv "$CHECK_FIX/Dockerfile.tmp" "$CHECK_FIX/Dockerfile"
 run_expect_rc 1 "check detects instruction drift" bash "$ROOT/scripts/generate.sh" \
     --project "$CHECK_FIX" --check
 assert_contains "$LAST_LOG" "DRIFT" "check drift names the changed group"
@@ -1098,7 +1098,7 @@ INSTALLED_FIX="$TMP/fixtures/installed"
 make_python "$INSTALLED_FIX"
 run_ok "installed skill generates" bash "$CLAUDE_DEST/scripts/generate.sh" \
     --project "$INSTALLED_FIX" --no-dockerfile-2 --fast
-assert_file "$INSTALLED_FIX/Dockerfile-1" "installed skill wrote Dockerfile-1"
+assert_file "$INSTALLED_FIX/Dockerfile" "installed skill wrote Dockerfile"
 
 run_fail "installer refuses overwrite" bash "$ROOT/scripts/install.sh" \
     --platform claude --target "$CLAUDE_DEST"
@@ -1196,7 +1196,7 @@ LINK_FIX="$TMP/fixtures/link"
 make_python "$LINK_FIX"
 run_ok "symlinked skill generates" bash "$LINK_DEST/scripts/generate.sh" \
     --project "$LINK_FIX" --no-dockerfile-2 --fast
-assert_file "$LINK_FIX/Dockerfile-1" "symlinked skill wrote Dockerfile-1"
+assert_file "$LINK_FIX/Dockerfile" "symlinked skill wrote Dockerfile"
 
 # Removing/replacing a symlink must operate on the link, never its target.
 run_ok "installer uninstalls a symlink" bash "$ROOT/scripts/install.sh" \

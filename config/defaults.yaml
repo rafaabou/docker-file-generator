@@ -122,16 +122,16 @@ escape_hatches:
   directives: ''
 release_assets:
 
-  # Optional Dockerfile-2 asset URL template.
-  # affects: Dockerfile-2
+  # Optional Dockerfile.release asset URL template.
+  # affects: Dockerfile.release
   asset_url: ''
 
-  # Optional Dockerfile-2 checksum URL template.
-  # affects: Dockerfile-2
+  # Optional Dockerfile.release checksum URL template.
+  # affects: Dockerfile.release
   asset_sha_url: ''
 
-  # Default release selector for generated Dockerfile-2.
-  # affects: Dockerfile-2
+  # Default release selector for generated Dockerfile.release.
+  # affects: Dockerfile.release
   # allowed: latest
   default_release: 'latest'
 languages:

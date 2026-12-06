@@ -23,9 +23,8 @@ docs/
 tests/
 test/
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -62,12 +61,12 @@ class GenericFacts:
     def detective_lines(self) -> list[str]:
         lines = ["=== Detective Results ==="]
         if self.existing_dockerfile:
-            lines.append("[PASS] Kept your existing Dockerfile as Dockerfile-1")
+            lines.append("[PASS] Kept your existing Dockerfile as Dockerfile")
         else:
             if self.run_script:
                 lines.append(f"[PASS] Entrypoint script: {self.run_script}")
             else:
-                lines.append("[WARN] No entrypoint found - edit the TODO CMD in Dockerfile-1")
+                lines.append("[WARN] No entrypoint found - edit the TODO CMD in Dockerfile")
         for warning in self.warnings:
             lines.append(f"[WARN] {warning}")
         return lines

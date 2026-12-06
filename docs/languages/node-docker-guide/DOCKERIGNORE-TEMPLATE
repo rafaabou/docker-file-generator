@@ -59,10 +59,8 @@ Thumbs.db
 
 # Docker files (recipe, not runtime)
 Dockerfile
-Dockerfile-1
-Dockerfile-2
+Dockerfile.release
 .dockerignore
-.dockerignore-1
 docker-compose*.yml
 
 # Environment files (secrets NEVER in image, pass -e at runtime)

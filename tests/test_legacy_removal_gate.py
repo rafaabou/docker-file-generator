@@ -1,7 +1,7 @@
 """Task 5.6 gate: decide, from evidence, whether the legacy renderer can go.
 
 The task says to remove the legacy renderer *only after every language and
-compose path is migrated and certified*. Compose, Dockerfile-2, --check and
+compose path is migrated and certified*. Compose, Dockerfile.release, --check and
 --all are still served by Bash, so the removal precondition is NOT met and the
 renderer must stay. This module makes that decision executable instead of a
 claim:
@@ -9,7 +9,7 @@ claim:
 * `test_compose_and_check_still_need_legacy` - the unmigrated paths genuinely
   still run on Bash (removing it would break them);
 * `test_migrated_languages_do_not_need_legacy` - every migrated language's
-  Dockerfile-1 is produced by a Python plugin, so no language is held back by
+  Dockerfile is produced by a Python plugin, so no language is held back by
   the renderer;
 * `test_removal_precondition_is_reported` - the remaining gap is enumerated, so
   the decision cannot rot silently.
@@ -35,7 +35,7 @@ WRAPPER = ROOT / "create-dockerfile.sh"
 
 # Invocations the Python plugins deliberately decline.
 LEGACY_ONLY_MODES = {
-    "Dockerfile-2": {"write_dockerfile_2": True},
+    "Dockerfile.release": {"write_dockerfile_2": True},
     "compose": {"compose": True},
     "--check": {"check": True},
     "--all": {"all_apps": True},
@@ -96,7 +96,7 @@ def test_dockerfile2_still_lands_on_legacy(tmp_path):
     root = fixture(tmp_path, "requirements.txt", "flask==3.0.3\n", "d2app")
     (root / "main.py").write_text("from flask import Flask\napp = Flask(__name__)\n", encoding="utf-8")
     if not shutil.which("git"):
-        pytest.skip("git is required to exercise Dockerfile-2 generation")
+        pytest.skip("git is required to exercise Dockerfile.release generation")
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
     subprocess.run(["git", "remote", "add", "origin", "https://github.com/example/app.git"], cwd=root, check=True)
     result = subprocess.run(
@@ -108,8 +108,8 @@ def test_dockerfile2_still_lands_on_legacy(tmp_path):
         timeout=600,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    assert (root / "Dockerfile-2").is_file()
-    # Dockerfile-2 is Bash-only: the wrapper must not try the Python plugin.
+    assert (root / "Dockerfile.release").is_file()
+    # Dockerfile.release is Bash-only: the wrapper must not try the Python plugin.
     assert "python plugin" not in result.stderr
 
 
@@ -149,7 +149,7 @@ def test_no_migrated_language_is_blocked_by_a_legacy_only_mode(tmp_path):
             plugin.run(request)
         except Unsupported as exc:
             pytest.fail(f"{name} fell back to the Bash renderer for its D1 path: {exc}")
-        assert (root / "Dockerfile-1").is_file(), name
+        assert (root / "Dockerfile").is_file(), name
 
 
 def test_removal_precondition_is_reported():
@@ -157,6 +157,6 @@ def test_removal_precondition_is_reported():
     load_plugins()
     for mode, kwargs in LEGACY_ONLY_MODES.items():
         assert kwargs, mode
-    assert set(LEGACY_ONLY_MODES) == {"Dockerfile-2", "compose", "--check", "--all"}
+    assert set(LEGACY_ONLY_MODES) == {"Dockerfile.release", "compose", "--check", "--all"}
     # Every language plugin exists, so no language is missing from the migration.
     assert set(MIGRATED) <= set(PLUGINS and [plugin.name for plugin in PLUGINS])

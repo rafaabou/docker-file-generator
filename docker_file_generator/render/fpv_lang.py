@@ -28,9 +28,8 @@ _build/
 deps/
 *.ez
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -54,9 +53,8 @@ target/
 .lein-*
 .nrepl-port
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -81,9 +79,8 @@ dist-newstyle/
 *.hi
 *.o
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml

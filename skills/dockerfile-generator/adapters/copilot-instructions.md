@@ -10,15 +10,15 @@ Preferred commands:
 # Preview; write nothing
 bash .github/skills/dockerfile-generator/scripts/generate.sh --dry-run
 
-# Fast Dockerfile-1-only pass
+# Fast Dockerfile-only pass
 bash .github/skills/dockerfile-generator/scripts/generate.sh --no-dockerfile-2 --fast
 
 # Full generated output
 bash .github/skills/dockerfile-generator/scripts/generate.sh
 ```
 
-Before running against an existing project, check for `Dockerfile-1`,
-`Dockerfile-2`, `.dockerignore*`, or `compose.yaml`. Do not replace a
+Before running against an existing project, check for `Dockerfile`,
+`Dockerfile.release`, `.dockerignore*`, or `compose.yaml`. Do not replace a
 hand-written Dockerfile without confirming the change with the user. Existing
 generated files are backed up automatically under
 `${XDG_STATE_HOME:-$HOME/.local/state}/dockerfile-generator/backups/`; keep the

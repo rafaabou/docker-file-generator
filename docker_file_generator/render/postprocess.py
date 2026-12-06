@@ -167,7 +167,7 @@ def apply_overrides(text: str, options: RenderOptions, detected_port: str, detec
 
 
 def cheat_sheet(tag: str, env_names: list[str], secret_names: list[str], secret_flags: str, port: str, client_shape: bool) -> str:
-    build = f"# docker build -t {tag}:1 -f Dockerfile-1"
+    build = f"# docker build -t {tag}:1 -f Dockerfile"
     for name in env_names:
         build += f" --build-arg {name}=..."
     build += secret_flags

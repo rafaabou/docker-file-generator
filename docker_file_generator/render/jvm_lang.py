@@ -28,9 +28,8 @@ build/
 .gradle/
 *.class
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -55,9 +54,8 @@ Packages/
 *.xcodeproj
 DerivedData/
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -79,9 +77,8 @@ target/
 project/target/
 .bsp/
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 from pathlib import Path
 from typing import Any, Callable
 
@@ -11,6 +12,7 @@ from . import __version__
 from .config import ConfigError, load_config
 from .docs import reference_markdown, resolved_example, sample_keys, starter_yaml
 from .manifest import build_manifest, manifest_json
+from .outputs import LEGACY_NAMES, OutputCollision
 from .plugins.languages import GenerateRequest, Unsupported, plugin_for
 from .registry import OPTIONS_BY_KEY
 from .routing import route
@@ -63,9 +65,11 @@ def cli() -> None:
 @click.option("--compose", is_flag=True, default=False, help="Also write compose.yaml.")
 @click.option("--fast", is_flag=True, default=False, help="Skip docker/hadolint checks.")
 @click.option("--multi-stage", "multi_stage", is_flag=True, default=False, help="Use a builder/runtime Dockerfile for single-stage (generic) projects.")
-@click.option("--all", "all_apps", is_flag=True, default=False, help="Monorepo: one Dockerfile-1 per app.")
+@click.option("--all", "all_apps", is_flag=True, default=False, help="Monorepo: one Dockerfile per app.")
+@click.option("--force", is_flag=True, default=False, help="Back up an existing Dockerfile/.dockerignore, then overwrite it.")
+@click.option("--legacy-names", "legacy_names", is_flag=True, default=False, help="Also write the deprecated Dockerfile-1/.dockerignore-1 names.")
 @config_options
-def generate(path: str | None, dry_run: bool, check_mode: bool, no_dockerfile_2: bool, init_mode: bool, compose: bool, fast: bool, multi_stage: bool, all_apps: bool, config_path: str | None, no_config: bool, validate_config: bool, print_config: bool, explain_key: str | None) -> None:
+def generate(path: str | None, dry_run: bool, check_mode: bool, no_dockerfile_2: bool, init_mode: bool, compose: bool, fast: bool, multi_stage: bool, all_apps: bool, force: bool, legacy_names: bool, config_path: str | None, no_config: bool, validate_config: bool, print_config: bool, explain_key: str | None) -> None:
     """Generate Dockerfiles for a project."""
     root = Path(path) if path else Path.cwd()
     try:
@@ -129,6 +133,8 @@ def generate(path: str | None, dry_run: bool, check_mode: bool, no_dockerfile_2:
         init=init_mode,
         all_apps=all_apps,
         multi_stage=multi_stage,
+        force=force,
+        legacy_names=legacy_names,
         images=overrides("images."),
         backing=overrides("backing_services."),
     )
@@ -141,12 +147,20 @@ def generate(path: str | None, dry_run: bool, check_mode: bool, no_dockerfile_2:
         raise SystemExit(FALLBACK_EXIT)
     try:
         plugin.run(request)
+    except OutputCollision as exc:
+        raise click.ClickException(str(exc)) from exc
     except Unsupported as exc:
         click.echo(f"[INFO] python plugin cannot serve this run ({exc}); using the Bash renderer", err=True)
         raise SystemExit(FALLBACK_EXIT)
     except Exception as exc:  # a plugin bug must never break generation
         click.echo(f"[WARN] python plugin failed ({exc}); falling back to the Bash renderer", err=True)
         raise SystemExit(FALLBACK_EXIT)
+    if legacy_names and not dry_run:
+        for new, old in LEGACY_NAMES:
+            source = root / new
+            if source.is_file():
+                shutil.copyfile(source, root / old)
+                request.emit.append(f"Deprecated alias: {old} (use {new}; old names are removed in a future release)")
     for line in request.emit:
         click.echo(line)
 

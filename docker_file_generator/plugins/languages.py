@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..detection.python_lang import detect_python, has_python_files
+from ..outputs import LEGACY_NAMES, preflight, stamp, write_output
 from ..render import console
 from ..render.csharp_php_lang import (
     detect_csharp,
@@ -90,6 +91,8 @@ class GenerateRequest:
     init: bool = False
     all_apps: bool = False
     multi_stage: bool = False
+    force: bool = False
+    legacy_names: bool = False
     # Resolved configuration overrides (only values the user actually set).
     images: dict[str, str] = field(default_factory=dict)
     backing: dict[str, str] = field(default_factory=dict)
@@ -130,6 +133,11 @@ def header_lines(emit: list[str], request: GenerateRequest) -> None:
     emit.extend(console.identity_lines())
     if request.dry_run:
         emit.append("(dry-run: files will be removed after preview)")
+    else:
+        names = ("Dockerfile", ".dockerignore")
+        if request.legacy_names:
+            names += tuple(old for _, old in LEGACY_NAMES)
+        emit.extend(preflight(Path(request.project_dir).resolve(), request.force, names))
     emit.append(console.BAR)
     emit.append("UNIVERSAL DOCKERFILE GENERATOR")
     emit.append(console.BAR)
@@ -145,20 +153,22 @@ def footer_lines(emit: list[str], request: GenerateRequest, root: Path, result, 
     emit.append("(--no-dockerfile-2: skipping)")
     emit.append("")
 
-    if not request.dry_run:
-        (root / "Dockerfile-1").write_text(result.dockerfile_1, encoding="utf-8")
-        (root / ".dockerignore-1").write_text(result.dockerignore_1, encoding="utf-8")
-    emit.append("Created: Dockerfile-1")
-    emit.append("Created: .dockerignore-1")
-    emit.extend(console.activate_dockerignore(root, request.dry_run))
+    dockerfile_text = stamp(result.dockerfile_1)
+    ignore_text = stamp(result.dockerignore_1)
+    if request.dry_run:
+        emit.append("Created: Dockerfile")
+        emit.append("Created: .dockerignore")
+    else:
+        emit.append(f"{write_output(root / 'Dockerfile', dockerfile_text)}: Dockerfile")
+        emit.append(f"{write_output(root / '.dockerignore', ignore_text)}: .dockerignore")
     emit.append("")
     emit.append("")
 
     emit.append(console.BAR)
-    emit.append("DOCKERFILE CONTENT (Dockerfile-1)")
+    emit.append("DOCKERFILE CONTENT (Dockerfile)")
     emit.append(console.BAR)
     emit.append("")
-    emit.extend(result.dockerfile_1.splitlines())
+    emit.extend(dockerfile_text.splitlines())
     emit.append("")
 
     emit.extend(console.summary_lines_raw(language, framework, port, health, guessed))
@@ -207,7 +217,7 @@ UNKNOWN_LANGUAGE_WARNING = (
 
 def begin(request: GenerateRequest, emit: list[str], language: str) -> None:
     """Console preamble up to and including the GENERATING DOCKERFILE banner."""
-    _refuse_unsupported(request, "Dockerfile-2 release-asset rendering")
+    _refuse_unsupported(request, "Dockerfile.release release-asset rendering")
     header_lines(emit, request)
     if language == "generic":
         # The unknown-language warning precedes the Input Validation banner.
@@ -294,7 +304,7 @@ def _python_notes(request: GenerateRequest, root: Path, facts, result, *, emit_a
         lines.append("[PASS] Stopsignal inserted before ENTRYPOINT")
     if request.extra_directives:
         lines.append("[PASS] Extra directives inserted before ENTRYPOINT")
-    lines.append("[PASS] Build cheat-sheet appended to Dockerfile-1")
+    lines.append("[PASS] Build cheat-sheet appended to Dockerfile")
     return lines
 
 
@@ -333,7 +343,7 @@ class GoPlugin:
 
     def run(self, request: GenerateRequest):
         root = Path(request.project_dir).resolve()
-        _refuse_unsupported(request, "Dockerfile-2 release-asset rendering")
+        _refuse_unsupported(request, "Dockerfile.release release-asset rendering")
         emit = request.emit
         begin(request, emit, "go")
 
@@ -398,7 +408,7 @@ def _emit_common_notes(emit: list[str], request: GenerateRequest, root: Path, re
         emit.append("[PASS] Stopsignal inserted before ENTRYPOINT")
     if request.extra_directives:
         emit.append("[PASS] Extra directives inserted before ENTRYPOINT")
-    emit.append("[PASS] Build cheat-sheet appended to Dockerfile-1")
+    emit.append("[PASS] Build cheat-sheet appended to Dockerfile")
 
 
 
@@ -421,7 +431,7 @@ class JavaPlugin:
 
     def run(self, request: GenerateRequest):
         root = Path(request.project_dir).resolve()
-        _refuse_unsupported(request, "Dockerfile-2 release-asset rendering")
+        _refuse_unsupported(request, "Dockerfile.release release-asset rendering")
         emit = request.emit
         begin(request, emit, "java")
 
@@ -476,7 +486,7 @@ class RubyPlugin:
 
     def run(self, request: GenerateRequest):
         root = Path(request.project_dir).resolve()
-        _refuse_unsupported(request, "Dockerfile-2 release-asset rendering")
+        _refuse_unsupported(request, "Dockerfile.release release-asset rendering")
         emit = request.emit
         begin(request, emit, "ruby")
 
@@ -527,7 +537,7 @@ class CSharpPlugin:
 
     def run(self, request: GenerateRequest):
         root = Path(request.project_dir).resolve()
-        _refuse_unsupported(request, "Dockerfile-2 release-asset rendering")
+        _refuse_unsupported(request, "Dockerfile.release release-asset rendering")
         emit = request.emit
         begin(request, emit, "csharp")
 
@@ -576,7 +586,7 @@ class PhpPlugin:
 
     def run(self, request: GenerateRequest):
         root = Path(request.project_dir).resolve()
-        _refuse_unsupported(request, "Dockerfile-2 release-asset rendering")
+        _refuse_unsupported(request, "Dockerfile.release release-asset rendering")
         emit = request.emit
         begin(request, emit, "php")
 
@@ -633,7 +643,7 @@ class NodePlugin:
 
     def run(self, request: GenerateRequest):
         root = Path(request.project_dir).resolve()
-        _refuse_unsupported(request, "Dockerfile-2 release-asset rendering")
+        _refuse_unsupported(request, "Dockerfile.release release-asset rendering")
         emit = request.emit
         begin(request, emit, "node")
 

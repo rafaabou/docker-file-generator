@@ -113,7 +113,7 @@ _need() { # _need <file> <name> : under --filter, a missing producer file
     # no filter it means genuine breakage (return 0, let the verdict fail).
     # Records the SKIP directly (not via _skip: that helper only records
     # filter-EXCLUDED names, while this name was filter-SELECTED).
-    # Use: _need "$WORK/dir/Dockerfile-1" "name" && { <verdict>; }
+    # Use: _need "$WORK/dir/Dockerfile" "name" && { <verdict>; }
     if [ ! -f "$1" ] && [ -n "$FILTER" ]; then
         # Worker 0 owns the row (same exactly-once rule as _skip).
         if [ -z "$WORKER" ] || [ "$WORKER" = "0" ]; then SKIP=$((SKIP+1)); echo "SKIP: $2"; fi
@@ -131,7 +131,7 @@ capture_golden() {
     while IFS= read -r -d '' dir; do
         rel="${dir#"$WORK"/}"
         name="${rel//\//__}"
-        for file in Dockerfile-1 Dockerfile-2 .dockerignore-1 .dockerignore-2 .dockerignore compose.yaml .env; do
+        for file in Dockerfile Dockerfile.release .dockerignore Dockerfile.release.dockerignore compose.yaml .env; do
             [ -f "$dir/$file" ] || continue
             hash="$(sha256sum "$dir/$file" | awk '{print $1}')" || return 1
             size="$(wc -c < "$dir/$file")" || return 1
@@ -294,7 +294,7 @@ static_ok() { # static_ok <dockerfile> -> 0/1 via return code
     return 0
 }
 
-check() { # check <name> <dir> [must_match_pattern_in_Dockerfile-1]
+check() { # check <name> <dir> [must_match_pattern_in_Dockerfile]
     local name="$1" dir="$2" want="${3:-}"
     if ! want "$name"; then _skip "$name"; return 0; fi
     local _ts=$SECONDS
@@ -304,9 +304,9 @@ check() { # check <name> <dir> [must_match_pattern_in_Dockerfile-1]
     local rc=$?
     local ok=1
     [ $rc -ne 0 ] && ok=0
-    [ -f "$dir/Dockerfile-1" ] || ok=0
-    static_ok "$dir/Dockerfile-1" || ok=0
-    if [ -n "$want" ]; then grep -q "$want" "$dir/Dockerfile-1" 2>/dev/null || ok=0; fi
+    [ -f "$dir/Dockerfile" ] || ok=0
+    static_ok "$dir/Dockerfile" || ok=0
+    if [ -n "$want" ]; then grep -q "$want" "$dir/Dockerfile" 2>/dev/null || ok=0; fi
     if [ "$ok" = "1" ]; then PASS=$((PASS+1)); echo "PASS: $name";
     else FAIL=$((FAIL+1)); echo "FAIL: $name (see $dir/out.log)"; fi
     _slow "$name" "$_ts"
@@ -322,7 +322,7 @@ check_absent() { # check_absent <name> <dir> <script-args...> : no output files 
     local rc=$?
     local ok=1
     [ $rc -ne 0 ] && ok=0
-    for f in Dockerfile-1 Dockerfile-2 .dockerignore-1 .dockerignore-2 .dockerignore; do
+    for f in Dockerfile Dockerfile.release .dockerignore Dockerfile.release.dockerignore .dockerignore; do
         [ -f "$dir/$f" ] && ok=0
     done
     if [ "$ok" = "1" ]; then PASS=$((PASS+1)); echo "PASS: $name";
@@ -383,7 +383,7 @@ mkdir -p "$WORK/mono/frontend" "$WORK/mono/backend"
 printf '{"name":"fe"}\n' > "$WORK/mono/frontend/package.json"
 printf 'module be\ngo 1.22\n' > "$WORK/mono/backend/go.mod"
 ( cd "$WORK/mono" && </dev/null bash "$SCRIPT" --all --no-dockerfile-2 > out.log 2>&1 )
-if [ -f "$WORK/mono/frontend.Dockerfile-1" ] && [ -f "$WORK/mono/backend.Dockerfile-1" ]; then
+if [ -f "$WORK/mono/frontend.Dockerfile" ] && [ -f "$WORK/mono/backend.Dockerfile" ]; then
     PASS=$((PASS+1)); echo "PASS: monorepo-all";
 else FAIL=$((FAIL+1)); echo "FAIL: monorepo-all"; fi
 _slow "monorepo-all" "$_ts"
@@ -411,9 +411,9 @@ mk pyver; printf 'x=1\n' > "$WORK/pyver/requirements.txt"
 check "pyver-311" "$WORK/pyver" "python:3.11-alpine"
 # R1b: site-packages path must follow the image, not hardcode 3.12
 if want "pyver-sitepkgs" "pyver-311"; then _ts=$SECONDS
-_need "$WORK/pyver/Dockerfile-1" "pyver-sitepkgs" && {
-if grep -q "python3.11/site-packages" "$WORK/pyver/Dockerfile-1" 2>/dev/null \
-  && ! grep -q "python3.12/site-packages" "$WORK/pyver/Dockerfile-1" 2>/dev/null; then
+_need "$WORK/pyver/Dockerfile" "pyver-sitepkgs" && {
+if grep -q "python3.11/site-packages" "$WORK/pyver/Dockerfile" 2>/dev/null \
+  && ! grep -q "python3.12/site-packages" "$WORK/pyver/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: pyver-sitepkgs";
 else FAIL=$((FAIL+1)); echo "FAIL: pyver-sitepkgs"; fi; }
 _slow "pyver-sitepkgs" "$_ts"
@@ -436,9 +436,9 @@ mk swiftd2; printf '// swift-tools-version:5.9\nimport PackageDescription\nlet p
 mkdir -p "$WORK/swiftd2/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/myapp.git\n' > "$WORK/swiftd2/.git/config"
 ( cd "$WORK/swiftd2" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-# fake-remote run WITH Dockerfile-2 (no prompt: repo auto-detected)
-( cd "$WORK/swiftd2" && rm -f Dockerfile-2 && </dev/null bash "$SCRIPT" > out2.log 2>&1 )
-if grep -q 'ENTRYPOINT \["/bin/sh"' "$WORK/swiftd2/Dockerfile-2" 2>/dev/null; then
+# fake-remote run WITH Dockerfile.release (no prompt: repo auto-detected)
+( cd "$WORK/swiftd2" && rm -f Dockerfile.release && </dev/null bash "$SCRIPT" > out2.log 2>&1 )
+if grep -q 'ENTRYPOINT \["/bin/sh"' "$WORK/swiftd2/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: swift-d2-entry";
 else FAIL=$((FAIL+1)); echo "FAIL: swift-d2-entry"; fi
 _slow "swift-d2-entry" "$_ts"
@@ -447,7 +447,7 @@ fi
 if want "extra-hatch"; then _ts=$SECONDS
 mk hatch; printf 'module h\ngo 1.22\n' > "$WORK/hatch/go.mod"
 ( cd "$WORK/hatch" && EXTRA_RUN="RUN echo hatch-ok" </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "RUN echo hatch-ok" "$WORK/hatch/Dockerfile-1" 2>/dev/null; then
+if grep -q "RUN echo hatch-ok" "$WORK/hatch/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: extra-hatch";
 else FAIL=$((FAIL+1)); echo "FAIL: extra-hatch"; fi
 _slow "extra-hatch" "$_ts"
@@ -457,22 +457,22 @@ if want "multimod-maven"; then _ts=$SECONDS
 mk multimod; printf '<project><artifactId>root</artifactId></project>\n' > "$WORK/multimod/pom.xml"
 mkdir -p "$WORK/multimod/mod-a" && printf '<project><artifactId>a</artifactId></project>\n' > "$WORK/multimod/mod-a/pom.xml"
 ( cd "$WORK/multimod" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "^COPY \. \.$" "$WORK/multimod/Dockerfile-1" 2>/dev/null && ! grep -q "COPY src" "$WORK/multimod/Dockerfile-1" 2>/dev/null; then
+if grep -q "^COPY \. \.$" "$WORK/multimod/Dockerfile" 2>/dev/null && ! grep -q "COPY src" "$WORK/multimod/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: multimod-maven";
 else FAIL=$((FAIL+1)); echo "FAIL: multimod-maven"; fi
 _slow "multimod-maven" "$_ts"
 else _skip "multimod-maven"
 fi
 
-# Wave F/Z: elixir D2 is a release-tarball download (same boot as Dockerfile-1)
+# Wave F/Z: elixir D2 is a release-tarball download (same boot as Dockerfile)
 if want "elixir-d2-release"; then _ts=$SECONDS
 mk exd2; printf 'defmodule Demo.MixProject do\n use Mix.Project\n def project, do: [app: :demo, version: "0.1.0"]\nend\n' > "$WORK/exd2/mix.exs"
 mkdir -p "$WORK/exd2/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/demo.git\n' > "$WORK/exd2/.git/config"
 ( cd "$WORK/exd2" && </dev/null bash "$SCRIPT" > out.log 2>&1 )
-if grep -q 'endswith(".tar.gz")' "$WORK/exd2/Dockerfile-2" 2>/dev/null \
-  && grep -q '"/app/bin/demo", "start"' "$WORK/exd2/Dockerfile-2" 2>/dev/null \
-  && ! grep -q "phx.server" "$WORK/exd2/Dockerfile-2" 2>/dev/null; then
+if grep -q 'endswith(".tar.gz")' "$WORK/exd2/Dockerfile.release" 2>/dev/null \
+  && grep -q '"/app/bin/demo", "start"' "$WORK/exd2/Dockerfile.release" 2>/dev/null \
+  && ! grep -q "phx.server" "$WORK/exd2/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: elixir-d2-release";
 else FAIL=$((FAIL+1)); echo "FAIL: elixir-d2-release"; fi
 _slow "elixir-d2-release" "$_ts"
@@ -483,7 +483,7 @@ check "scala-cmd" "$WORK/scalacmd" 'com.demo.Main'
 if want "compose-flag"; then _ts=$SECONDS
 mk comp; printf 'module x\ngo 1.22\n' > "$WORK/comp/go.mod"
 ( cd "$WORK/comp" && PORT=8080 HEALTH=/health </dev/null bash "$SCRIPT" --compose --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "dockerfile: Dockerfile-1" "$WORK/comp/compose.yaml" 2>/dev/null \
+if grep -q "dockerfile: Dockerfile" "$WORK/comp/compose.yaml" 2>/dev/null \
   && grep -q "target: 8080" "$WORK/comp/compose.yaml" 2>/dev/null \
   && grep -q "published: 8080" "$WORK/comp/compose.yaml" 2>/dev/null \
   && grep -q 'host_ip: ${COMPOSE_BIND:-127.0.0.1}' "$WORK/comp/compose.yaml" 2>/dev/null \
@@ -543,8 +543,8 @@ mkdir -p "$WORK/exd2img/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/d.git\n' > "$WORK/exd2img/.git/config"
 ( cd "$WORK/exd2img" && </dev/null bash "$SCRIPT" > out.log 2>&1 )
 # Z: D2 is a tarball (no elixir base); release name d drives bin path
-if grep -q '"/app/bin/d", "start"' "$WORK/exd2img/Dockerfile-2" 2>/dev/null \
-  && ! grep -q "archive.install" "$WORK/exd2img/Dockerfile-2" 2>/dev/null; then
+if grep -q '"/app/bin/d", "start"' "$WORK/exd2img/Dockerfile.release" 2>/dev/null \
+  && ! grep -q "archive.install" "$WORK/exd2img/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: elixir-d2-image";
 else FAIL=$((FAIL+1)); echo "FAIL: elixir-d2-image"; fi
 _slow "elixir-d2-image" "$_ts"
@@ -556,7 +556,7 @@ if want "generic-keep"; then _ts=$SECONDS
 mk genkeep; printf ' contents\n' > "$WORK/genkeep/notes.txt"
           printf 'FROM busybox\n# KEEPME-dockerfile\n' > "$WORK/genkeep/Dockerfile"
 ( cd "$WORK/genkeep" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "KEEPME-dockerfile" "$WORK/genkeep/Dockerfile-1" 2>/dev/null; then
+if grep -q "KEEPME-dockerfile" "$WORK/genkeep/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: generic-keep";
 else FAIL=$((FAIL+1)); echo "FAIL: generic-keep"; fi
 _slow "generic-keep" "$_ts"
@@ -573,8 +573,8 @@ if want "go-cgo-enabled"; then _ts=$SECONDS
 mk gocgo; printf 'module cgoapp\n\ngo 1.22\n' > "$WORK/gocgo/go.mod"
           printf 'package main\n/*\n#cgo LDFLAGS: -lm\n*/\nimport "C"\nfunc main() {}\n' > "$WORK/gocgo/main.go"
 ( cd "$WORK/gocgo" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "RUN go build" "$WORK/gocgo/Dockerfile-1" 2>/dev/null \
-  && ! grep -q "CGO_ENABLED=0" "$WORK/gocgo/Dockerfile-1" 2>/dev/null; then
+if grep -q "RUN go build" "$WORK/gocgo/Dockerfile" 2>/dev/null \
+  && ! grep -q "CGO_ENABLED=0" "$WORK/gocgo/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: go-cgo-enabled";
 else FAIL=$((FAIL+1)); echo "FAIL: go-cgo-enabled"; fi
 _slow "go-cgo-enabled" "$_ts"
@@ -586,7 +586,7 @@ mk pyd2; printf 'fastapi==0.110\nuvicorn==0.29\n' > "$WORK/pyd2/requirements.txt
 mkdir -p "$WORK/pyd2/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/py.git\n' > "$WORK/pyd2/.git/config"
 ( cd "$WORK/pyd2" && </dev/null bash "$SCRIPT" > out.log 2>&1 )
-if grep -q "uvicorn" "$WORK/pyd2/Dockerfile-2" 2>/dev/null; then
+if grep -q "uvicorn" "$WORK/pyd2/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: python-d2-cmd";
 else FAIL=$((FAIL+1)); echo "FAIL: python-d2-cmd"; fi
 _slow "python-d2-cmd" "$_ts"
@@ -599,8 +599,8 @@ mk noded2bin; printf '{"name":"cliapp","bin":{"cliapp":"bin/cli.js"}}\n' > "$WOR
 mkdir -p "$WORK/noded2bin/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/cli.git\n' > "$WORK/noded2bin/.git/config"
 ( cd "$WORK/noded2bin" && </dev/null bash "$SCRIPT" > out.log 2>&1 )
-if grep -q "bin/cli.js" "$WORK/noded2bin/Dockerfile-2" 2>/dev/null \
-  && ! grep -q "require(" "$WORK/noded2bin/Dockerfile-2" 2>/dev/null; then
+if grep -q "bin/cli.js" "$WORK/noded2bin/Dockerfile.release" 2>/dev/null \
+  && ! grep -q "require(" "$WORK/noded2bin/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: node-d2-bin-tier";
 else FAIL=$((FAIL+1)); echo "FAIL: node-d2-bin-tier"; fi
 _slow "node-d2-bin-tier" "$_ts"
@@ -613,8 +613,8 @@ mkdir -p "$WORK/god2bin/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/ship.git\n' > "$WORK/god2bin/.git/config"
 ( cd "$WORK/god2bin" && </dev/null bash "$SCRIPT" > out.log 2>&1 )
 # bug-036: BINARY_NAME must be expanded (binary falls back to dir name here)
-if grep -q 'CMD \["god2bin"\]' "$WORK/god2bin/Dockerfile-2" 2>/dev/null \
-  && ! grep -q 'BINARY_NAME' "$WORK/god2bin/Dockerfile-2" 2>/dev/null; then
+if grep -q 'CMD \["god2bin"\]' "$WORK/god2bin/Dockerfile.release" 2>/dev/null \
+  && ! grep -q 'BINARY_NAME' "$WORK/god2bin/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: go-d2-binary";
 else FAIL=$((FAIL+1)); echo "FAIL: go-d2-binary"; fi
 _slow "go-d2-binary" "$_ts"
@@ -626,7 +626,7 @@ if want "uvicorn-guarantee"; then _ts=$SECONDS
 mk nouvi; printf 'fastapi==0.110\n' > "$WORK/nouvi/requirements.txt"
           printf 'from fastapi import FastAPI\napp = FastAPI()\n' > "$WORK/nouvi/main.py"
 ( cd "$WORK/nouvi" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "pip install --no-cache-dir --break-system-packages uvicorn" "$WORK/nouvi/Dockerfile-1" 2>/dev/null; then
+if grep -q "pip install --no-cache-dir --break-system-packages uvicorn" "$WORK/nouvi/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: uvicorn-guarantee";
 else FAIL=$((FAIL+1)); echo "FAIL: uvicorn-guarantee"; fi
 _slow "uvicorn-guarantee" "$_ts"
@@ -637,7 +637,7 @@ mk pipconf; printf 'requests==2.31\n' > "$WORK/pipconf/requirements.txt"
           printf 'print(1)\n' > "$WORK/pipconf/main.py"
           printf '[global]\nindex-url = https://py.private/simple\n' > "$WORK/pipconf/pip.conf"
 ( cd "$WORK/pipconf" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "mount=type=secret,id=pipconf" "$WORK/pipconf/Dockerfile-1" 2>/dev/null; then
+if grep -q "mount=type=secret,id=pipconf" "$WORK/pipconf/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: pipconf-secret";
 else FAIL=$((FAIL+1)); echo "FAIL: pipconf-secret"; fi
 _slow "pipconf-secret" "$_ts"
@@ -647,7 +647,7 @@ if want "go-ldflags"; then _ts=$SECONDS
 mk goldflags; printf 'module lf\ngo 1.22\n' > "$WORK/goldflags/go.mod"
           printf 'package main\nvar version = "dev"\nfunc main() {}\n' > "$WORK/goldflags/main.go"
 ( cd "$WORK/goldflags" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "main.version" "$WORK/goldflags/Dockerfile-1" 2>/dev/null; then
+if grep -q "main.version" "$WORK/goldflags/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: go-ldflags";
 else FAIL=$((FAIL+1)); echo "FAIL: go-ldflags"; fi
 _slow "go-ldflags" "$_ts"
@@ -664,8 +664,8 @@ mk gobin; printf 'module example.com/gobin\n\ngo 1.24\n' > "$WORK/gobin/go.mod"
           printf 'build:\n\tgo build -o $(BIN) .\n' > "$WORK/gobin/Makefile"
           printf '#!/bin/bash\ngo build -o ${OUT} .\n' > "$WORK/gobin/helper.sh"
 ( cd "$WORK/gobin" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q 'CMD \["gobin"\]' "$WORK/gobin/Dockerfile-1" 2>/dev/null \
-  && ! grep -q '${BINARY}' "$WORK/gobin/Dockerfile-1" 2>/dev/null \
+if grep -q 'CMD \["gobin"\]' "$WORK/gobin/Dockerfile" 2>/dev/null \
+  && ! grep -q '${BINARY}' "$WORK/gobin/Dockerfile" 2>/dev/null \
   && grep -q 'PASS] Binary: gobin' "$WORK/gobin/out.log" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: go-self-grep";
 else FAIL=$((FAIL+1)); echo "FAIL: go-self-grep"; fi
@@ -679,7 +679,7 @@ mk gocmd; printf 'module example.com/gocmd\n\ngo 1.24\n' > "$WORK/gocmd/go.mod"
           mkdir -p "$WORK/gocmd/cmd/gocmd"
           printf 'package main\nfunc main() {}\n' > "$WORK/gocmd/cmd/gocmd/main.go"
 ( cd "$WORK/gocmd" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q 'go build .* -o gocmd ./cmd/gocmd' "$WORK/gocmd/Dockerfile-1" 2>/dev/null; then
+if grep -q 'go build .* -o gocmd ./cmd/gocmd' "$WORK/gocmd/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: go-main-path";
 else FAIL=$((FAIL+1)); echo "FAIL: go-main-path"; fi
 _slow "go-main-path" "$_ts"
@@ -690,11 +690,11 @@ mk gox; printf 'module example.com/gox\n\ngo 1.24\n' > "$WORK/gox/go.mod"
           printf 'package main\nvar Version string\nvar Revision string\nfunc main() {}\n' > "$WORK/gox/main.go"
           printf 'build:\n\tgo build -ldflags="-X main.Version=$(VERSION) -X main.Revision=$(REVISION)" -o gox .\n' > "$WORK/gox/Makefile"
 ( cd "$WORK/gox" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q 'main.Version=${APP_VERSION}' "$WORK/gox/Dockerfile-1" 2>/dev/null \
-  && grep -q 'main.Revision=${REVISION}' "$WORK/gox/Dockerfile-1" 2>/dev/null \
-  && grep -q '^ARG APP_VERSION=latest' "$WORK/gox/Dockerfile-1" 2>/dev/null \
-  && grep -q '^ARG REVISION=latest' "$WORK/gox/Dockerfile-1" 2>/dev/null \
-  && grep -q 'ldflags="-s' "$WORK/gox/Dockerfile-1" 2>/dev/null; then
+if grep -q 'main.Version=${APP_VERSION}' "$WORK/gox/Dockerfile" 2>/dev/null \
+  && grep -q 'main.Revision=${REVISION}' "$WORK/gox/Dockerfile" 2>/dev/null \
+  && grep -q '^ARG APP_VERSION=latest' "$WORK/gox/Dockerfile" 2>/dev/null \
+  && grep -q '^ARG REVISION=latest' "$WORK/gox/Dockerfile" 2>/dev/null \
+  && grep -q 'ldflags="-s' "$WORK/gox/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: go-ldflags-symbols";
 else FAIL=$((FAIL+1)); echo "FAIL: go-ldflags-symbols"; fi
 _slow "go-ldflags-symbols" "$_ts"
@@ -706,8 +706,8 @@ mk god2arch; printf 'module example.com/god2arch\n\ngo 1.24\n' > "$WORK/god2arch
 mkdir -p "$WORK/god2arch/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/ship.git\n' > "$WORK/god2arch/.git/config"
 ( cd "$WORK/god2arch" && </dev/null bash "$SCRIPT" > out.log 2>&1 )
-if grep -q 'ARCH_SUBSTR="amd64"' "$WORK/god2arch/Dockerfile-2" 2>/dev/null \
-  && ! grep -q 'x86_64' "$WORK/god2arch/Dockerfile-2" 2>/dev/null; then
+if grep -q 'ARCH_SUBSTR="amd64"' "$WORK/god2arch/Dockerfile.release" 2>/dev/null \
+  && ! grep -q 'x86_64' "$WORK/god2arch/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: go-d2-arch";
 else FAIL=$((FAIL+1)); echo "FAIL: go-d2-arch"; fi
 _slow "go-d2-arch" "$_ts"
@@ -720,9 +720,9 @@ mk govol; printf 'module example.com/govol\n\ngo 1.24\n' > "$WORK/govol/go.mod"
           mkdir -p "$WORK/govol/logs"
           printf 'package main\nimport "database/sql"\nvar _ = sql.Drivers\nvar storage = "s3"\nfunc main() {}\n' > "$WORK/govol/main.go"
 ( cd "$WORK/govol" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q 'VOLUME \["/app/logs"\]' "$WORK/govol/Dockerfile-1" 2>/dev/null \
-  && ! grep -q '/app/db' "$WORK/govol/Dockerfile-1" 2>/dev/null \
-  && ! grep -q '/app/storage' "$WORK/govol/Dockerfile-1" 2>/dev/null; then
+if grep -q 'VOLUME \["/app/logs"\]' "$WORK/govol/Dockerfile" 2>/dev/null \
+  && ! grep -q '/app/db' "$WORK/govol/Dockerfile" 2>/dev/null \
+  && ! grep -q '/app/storage' "$WORK/govol/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: go-volume-grep";
 else FAIL=$((FAIL+1)); echo "FAIL: go-volume-grep"; fi
 _slow "go-volume-grep" "$_ts"
@@ -735,9 +735,9 @@ mkdir -p "$WORK/gochan/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/ship.git\n' > "$WORK/gochan/.git/config"
 printf 'D2_ASSET_URL=https://get.example.com/app-v$TAG-linux-$ARCH_SUBSTR.tar.gz\nD2_ASSET_SHA_URL=https://get.example.com/app-v$TAG-linux-$ARCH_SUBSTR.tar.gz.sha256sum\n' > "$WORK/gochan/dockerfile.conf"
 ( cd "$WORK/gochan" && </dev/null bash "$SCRIPT" > out.log 2>&1 )
-if grep -q 'get.example.com/app-v\$TAG-linux-\$ARCH_SUBSTR.tar.gz' "$WORK/gochan/Dockerfile-2" 2>/dev/null \
-  && ! grep -q 'api.github.com' "$WORK/gochan/Dockerfile-2" 2>/dev/null \
-  && grep -q 'sha256sum -c' "$WORK/gochan/Dockerfile-2" 2>/dev/null; then
+if grep -q 'get.example.com/app-v\$TAG-linux-\$ARCH_SUBSTR.tar.gz' "$WORK/gochan/Dockerfile.release" 2>/dev/null \
+  && ! grep -q 'api.github.com' "$WORK/gochan/Dockerfile.release" 2>/dev/null \
+  && grep -q 'sha256sum -c' "$WORK/gochan/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: go-d2-asset-url";
 else FAIL=$((FAIL+1)); echo "FAIL: go-d2-asset-url"; fi
 _slow "go-d2-asset-url" "$_ts"
@@ -749,8 +749,8 @@ mk govendok; printf 'module vendored\n\ngo 1.22\n' > "$WORK/govendok/go.mod"
           printf 'package main\nfunc main() {}\n' > "$WORK/govendok/main.go"
 mkdir -p "$WORK/govendok/vendor" && printf '## explicit\n' > "$WORK/govendok/vendor/modules.txt"
 ( cd "$WORK/govendok" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if ! grep -q '^vendor/' "$WORK/govendok/.dockerignore-1" 2>/dev/null \
-  && grep -q 'COPY vendor/ ./vendor/' "$WORK/govendok/Dockerfile-1" 2>/dev/null; then
+if ! grep -q '^vendor/' "$WORK/govendok/.dockerignore" 2>/dev/null \
+  && grep -q 'COPY vendor/ ./vendor/' "$WORK/govendok/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: go-vendor-ignore";
 else FAIL=$((FAIL+1)); echo "FAIL: go-vendor-ignore"; fi
 _slow "go-vendor-ignore" "$_ts"
@@ -764,8 +764,8 @@ mk gonovend; printf 'module plain\n\ngo 1.22\n' > "$WORK/gonovend/go.mod"
           printf 'package main\nfunc main() {}\n' > "$WORK/gonovend/main.go"
 ( cd "$WORK/govenddl" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
 ( cd "$WORK/gonovend" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if ! grep -q 'go mod download' "$WORK/govenddl/Dockerfile-1" 2>/dev/null \
-  && grep -q 'RUN go mod download' "$WORK/gonovend/Dockerfile-1" 2>/dev/null; then
+if ! grep -q 'go mod download' "$WORK/govenddl/Dockerfile" 2>/dev/null \
+  && grep -q 'RUN go mod download' "$WORK/gonovend/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: go-vendor-nodownload";
 else FAIL=$((FAIL+1)); echo "FAIL: go-vendor-nodownload"; fi
 _slow "go-vendor-nodownload" "$_ts"
@@ -788,7 +788,7 @@ mk nod2fb; printf '{"name":"acme-fake-pkg","scripts":{"start":"node s.js"}}\n' >
 mkdir -p "$WORK/nod2fb/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/fake.git\n' > "$WORK/nod2fb/.git/config"
 ( cd "$WORK/nod2fb" && </dev/null bash "$SCRIPT" > out.log 2>&1 )
-if grep -q 'WARNING: registry has no version' "$WORK/nod2fb/Dockerfile-2" 2>/dev/null; then
+if grep -q 'WARNING: registry has no version' "$WORK/nod2fb/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: node-d2-fallback-warn";
 else FAIL=$((FAIL+1)); echo "FAIL: node-d2-fallback-warn"; fi
 _slow "node-d2-fallback-warn" "$_ts"
@@ -801,7 +801,7 @@ mk pyd2fb; printf '[project]\nname="u"\ndependencies=["fastapi"]\n' > "$WORK/pyd
 mkdir -p "$WORK/pyd2fb/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/pyu.git\n' > "$WORK/pyd2fb/.git/config"
 ( cd "$WORK/pyd2fb" && </dev/null bash "$SCRIPT" > out.log 2>&1 )
-if grep -q 'WARNING: registry has no version' "$WORK/pyd2fb/Dockerfile-2" 2>/dev/null; then
+if grep -q 'WARNING: registry has no version' "$WORK/pyd2fb/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: python-d2-fallback-warn";
 else FAIL=$((FAIL+1)); echo "FAIL: python-d2-fallback-warn"; fi
 _slow "python-d2-fallback-warn" "$_ts"
@@ -811,8 +811,8 @@ if want "node-tsnode-devdeps"; then _ts=$SECONDS
 mk tsdev; printf '{"name":"t","devDependencies":{"ts-node":"x"},"scripts":{"start":"ts-node main.ts"}}\n' > "$WORK/tsdev/package.json"
           printf 'console.log(1)\n' > "$WORK/tsdev/main.ts"
 ( cd "$WORK/tsdev" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q 'ts-node' "$WORK/tsdev/Dockerfile-1" 2>/dev/null \
-  && ! grep -q 'omit=dev' "$WORK/tsdev/Dockerfile-1" 2>/dev/null; then
+if grep -q 'ts-node' "$WORK/tsdev/Dockerfile" 2>/dev/null \
+  && ! grep -q 'omit=dev' "$WORK/tsdev/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: node-tsnode-devdeps";
 else FAIL=$((FAIL+1)); echo "FAIL: node-tsnode-devdeps"; fi
 _slow "node-tsnode-devdeps" "$_ts"
@@ -834,7 +834,7 @@ if want "node-port-4567"; then _ts=$SECONDS
 mk p4567; printf '{"name":"p","scripts":{"start":"node s.js"}}\n' > "$WORK/p4567/package.json"
           printf 'app.listen(4567)\n' > "$WORK/p4567/s.js"
 ( cd "$WORK/p4567" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q '^EXPOSE 4567' "$WORK/p4567/Dockerfile-1" 2>/dev/null; then
+if grep -q '^EXPOSE 4567' "$WORK/p4567/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: node-port-4567";
 else FAIL=$((FAIL+1)); echo "FAIL: node-port-4567"; fi
 _slow "node-port-4567" "$_ts"
@@ -845,9 +845,9 @@ if want "check-ignore-drift"; then _ts=$SECONDS
 mk chkind; printf 'module c\n\ngo 1.22\n' > "$WORK/chkind/go.mod"
           printf 'package main\nfunc main() {}\n' > "$WORK/chkind/main.go"
 ( cd "$WORK/chkind" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-printf '# tamper\n' >> "$WORK/chkind/.dockerignore-1"
+printf '# tamper\n' >> "$WORK/chkind/.dockerignore"
 ( cd "$WORK/chkind" && </dev/null bash "$SCRIPT" --check > out.log 2>&1 ); _rc=$?
-if [ "$_rc" = "1" ] && grep -q 'DRIFT .dockerignore-1' "$WORK/chkind/out.log" 2>/dev/null; then
+if [ "$_rc" = "1" ] && grep -q 'DRIFT .dockerignore' "$WORK/chkind/out.log" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: check-ignore-drift";
 else FAIL=$((FAIL+1)); echo "FAIL: check-ignore-drift"; fi
 _slow "check-ignore-drift" "$_ts"
@@ -856,8 +856,8 @@ fi
 if want "python-uv-lone-lock"; then _ts=$SECONDS
 mk uvlone; printf 'x\n' > "$WORK/uvlone/uv.lock"
 ( cd "$WORK/uvlone" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if ! grep -q 'uv sync' "$WORK/uvlone/Dockerfile-1" 2>/dev/null \
-  && grep -q 'WARNING: no pyproject.toml' "$WORK/uvlone/Dockerfile-1" 2>/dev/null; then
+if ! grep -q 'uv sync' "$WORK/uvlone/Dockerfile" 2>/dev/null \
+  && grep -q 'WARNING: no pyproject.toml' "$WORK/uvlone/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: python-uv-lone-lock";
 else FAIL=$((FAIL+1)); echo "FAIL: python-uv-lone-lock"; fi
 _slow "python-uv-lone-lock" "$_ts"
@@ -868,7 +868,7 @@ mk ntsm; printf '{"name":"t","devDependencies":{"ts-node":"x"},"scripts":{"start
           printf 'x\n' > "$WORK/ntsm/main.js"
           printf 'x\n' > "$WORK/ntsm/.npmrc"
 ( cd "$WORK/ntsm" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q 'RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm install$' "$WORK/ntsm/Dockerfile-1" 2>/dev/null; then
+if grep -q 'RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm install$' "$WORK/ntsm/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: node-npmrc-tsnode-mount";
 else FAIL=$((FAIL+1)); echo "FAIL: node-npmrc-tsnode-mount"; fi
 _slow "node-npmrc-tsnode-mount" "$_ts"
@@ -880,7 +880,7 @@ mk npnpm; printf '{"name":"p","dependencies":{"x":"1"}}\n' > "$WORK/npnpm/packag
           printf 'console.log(1)\n' > "$WORK/npnpm/s.js"
           printf 'x\n' > "$WORK/npnpm/.npmrc"
 ( cd "$WORK/npnpm" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q 'mount=type=secret,id=npmrc.*pnpm i' "$WORK/npnpm/Dockerfile-1" 2>/dev/null; then
+if grep -q 'mount=type=secret,id=npmrc.*pnpm i' "$WORK/npnpm/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: node-npmrc-pnpm-mount";
 else FAIL=$((FAIL+1)); echo "FAIL: node-npmrc-pnpm-mount"; fi
 _slow "node-npmrc-pnpm-mount" "$_ts"
@@ -918,9 +918,9 @@ printf '<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><AssemblyName>A</Ass
 printf '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><AssemblyName>T</AssemblyName></PropertyGroup></Project>\n' > "$WORK/cssln/test/Test.csproj"
 printf 'x\n' > "$WORK/cssln/app.sln"
 ( cd "$WORK/cssln" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q 'COPY src/App/App.csproj ./src/App/' "$WORK/cssln/Dockerfile-1" 2>/dev/null \
-  && grep -q 'COPY test/Test.csproj ./test/' "$WORK/cssln/Dockerfile-1" 2>/dev/null \
-  && [ "$(grep -n '^COPY \. \.$' "$WORK/cssln/Dockerfile-1" | head -1 | cut -d: -f1)" -gt "$(grep -n 'dotnet restore' "$WORK/cssln/Dockerfile-1" | head -1 | cut -d: -f1)" ]; then
+if grep -q 'COPY src/App/App.csproj ./src/App/' "$WORK/cssln/Dockerfile" 2>/dev/null \
+  && grep -q 'COPY test/Test.csproj ./test/' "$WORK/cssln/Dockerfile" 2>/dev/null \
+  && [ "$(grep -n '^COPY \. \.$' "$WORK/cssln/Dockerfile" | head -1 | cut -d: -f1)" -gt "$(grep -n 'dotnet restore' "$WORK/cssln/Dockerfile" | head -1 | cut -d: -f1)" ]; then
     PASS=$((PASS+1)); echo "PASS: csharp-sln-cache";
 else FAIL=$((FAIL+1)); echo "FAIL: csharp-sln-cache"; fi
 _slow "csharp-sln-cache" "$_ts"
@@ -932,7 +932,7 @@ printf '<project></project>\n' > "$WORK/jmvn/pom.xml"
 printf 'x\n' > "$WORK/jmvn/mvnw"
 printf 'x\n' > "$WORK/jmvn/.mvn/wrapper/x"
 ( cd "$WORK/jmvn" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q 'COPY .mvn/ ./.mvn/' "$WORK/jmvn/Dockerfile-1" 2>/dev/null; then
+if grep -q 'COPY .mvn/ ./.mvn/' "$WORK/jmvn/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: java-mvn-dir";
 else FAIL=$((FAIL+1)); echo "FAIL: java-mvn-dir"; fi
 _slow "java-mvn-dir" "$_ts"
@@ -942,9 +942,9 @@ fi
 if want "java-maven-jar"; then _ts=$SECONDS
 mk jmjar; printf '<project><modelVersion>4.0.0</modelVersion><groupId>a</groupId><artifactId>b</artifactId><version>1</version></project>\n' > "$WORK/jmjar/pom.xml"
 ( cd "$WORK/jmjar" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q 'ls -t /app/target/\*.jar' "$WORK/jmjar/Dockerfile-1" 2>/dev/null \
-  && grep -q 'COPY --from=builder /app/app.jar /app/app.jar' "$WORK/jmjar/Dockerfile-1" 2>/dev/null \
-  && ! grep -q 'target/\*.jar /app/app.jar' "$WORK/jmjar/Dockerfile-1" 2>/dev/null; then
+if grep -q 'ls -t /app/target/\*.jar' "$WORK/jmjar/Dockerfile" 2>/dev/null \
+  && grep -q 'COPY --from=builder /app/app.jar /app/app.jar' "$WORK/jmjar/Dockerfile" 2>/dev/null \
+  && ! grep -q 'target/\*.jar /app/app.jar' "$WORK/jmjar/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: java-maven-jar";
 else FAIL=$((FAIL+1)); echo "FAIL: java-maven-jar"; fi
 _slow "java-maven-jar" "$_ts"
@@ -955,9 +955,9 @@ mkdir -p "$WORK/jgjar/src"
 printf 'plugins { id "java" }\n' > "$WORK/jgjar/build.gradle"
 printf 'x\n' > "$WORK/jgjar/src/Main.java"
 ( cd "$WORK/jgjar" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q 'ls -t /app/build/libs/\*.jar' "$WORK/jgjar/Dockerfile-1" 2>/dev/null \
-  && grep -q 'COPY --from=builder /app/app.jar /app/app.jar' "$WORK/jgjar/Dockerfile-1" 2>/dev/null \
-  && ! grep -q 'build/libs/\*.jar /app/app.jar' "$WORK/jgjar/Dockerfile-1" 2>/dev/null; then
+if grep -q 'ls -t /app/build/libs/\*.jar' "$WORK/jgjar/Dockerfile" 2>/dev/null \
+  && grep -q 'COPY --from=builder /app/app.jar /app/app.jar' "$WORK/jgjar/Dockerfile" 2>/dev/null \
+  && ! grep -q 'build/libs/\*.jar /app/app.jar' "$WORK/jgjar/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: java-gradle-jar";
 else FAIL=$((FAIL+1)); echo "FAIL: java-gradle-jar"; fi
 _slow "java-gradle-jar" "$_ts"
@@ -968,9 +968,9 @@ mkdir -p "$WORK/ktjar/src"
 printf 'plugins { kotlin("jvm") }\n' > "$WORK/ktjar/build.gradle.kts"
 printf 'x\n' > "$WORK/ktjar/src/M.kt"
 ( cd "$WORK/ktjar" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q 'ls -t /app/build/libs/\*.jar' "$WORK/ktjar/Dockerfile-1" 2>/dev/null \
-  && grep -q 'COPY --from=builder /app/app.jar /app/app.jar' "$WORK/ktjar/Dockerfile-1" 2>/dev/null \
-  && ! grep -q 'build/libs/\*.jar /app/app.jar' "$WORK/ktjar/Dockerfile-1" 2>/dev/null; then
+if grep -q 'ls -t /app/build/libs/\*.jar' "$WORK/ktjar/Dockerfile" 2>/dev/null \
+  && grep -q 'COPY --from=builder /app/app.jar /app/app.jar' "$WORK/ktjar/Dockerfile" 2>/dev/null \
+  && ! grep -q 'build/libs/\*.jar /app/app.jar' "$WORK/ktjar/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: kotlin-jar";
 else FAIL=$((FAIL+1)); echo "FAIL: kotlin-jar"; fi
 _slow "kotlin-jar" "$_ts"
@@ -979,9 +979,9 @@ fi
 if want "clojure-jar"; then _ts=$SECONDS
 mk cljjar; printf '{:paths ["src"]}\n' > "$WORK/cljjar/deps.edn"
 ( cd "$WORK/cljjar" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q 'ls -t /app/target/\*.jar' "$WORK/cljjar/Dockerfile-1" 2>/dev/null \
-  && grep -q 'COPY --from=builder /app/app.jar /app/app.jar' "$WORK/cljjar/Dockerfile-1" 2>/dev/null \
-  && ! grep -q 'target/\*.jar /app/app.jar' "$WORK/cljjar/Dockerfile-1" 2>/dev/null; then
+if grep -q 'ls -t /app/target/\*.jar' "$WORK/cljjar/Dockerfile" 2>/dev/null \
+  && grep -q 'COPY --from=builder /app/app.jar /app/app.jar' "$WORK/cljjar/Dockerfile" 2>/dev/null \
+  && ! grep -q 'target/\*.jar /app/app.jar' "$WORK/cljjar/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: clojure-jar";
 else FAIL=$((FAIL+1)); echo "FAIL: clojure-jar"; fi
 _slow "clojure-jar" "$_ts"
@@ -991,8 +991,8 @@ if want "haskell-prime-warn"; then _ts=$SECONDS
 mk hsprime; printf 'resolver: lts-22\n' > "$WORK/hsprime/stack.yaml"
           printf 'name: h\nversion: 0.1\n' > "$WORK/hsprime/h.cabal"
 ( cd "$WORK/hsprime" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q 'WARNING: dependency prime failed' "$WORK/hsprime/Dockerfile-1" 2>/dev/null \
-  && ! grep -q 'dependencies-only || true' "$WORK/hsprime/Dockerfile-1" 2>/dev/null; then
+if grep -q 'WARNING: dependency prime failed' "$WORK/hsprime/Dockerfile" 2>/dev/null \
+  && ! grep -q 'dependencies-only || true' "$WORK/hsprime/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: haskell-prime-warn";
 else FAIL=$((FAIL+1)); echo "FAIL: haskell-prime-warn"; fi
 _slow "haskell-prime-warn" "$_ts"
@@ -1004,7 +1004,7 @@ printf '[workspace]\nmembers = ["a"]\n' > "$WORK/rsws/Cargo.toml"
 printf '[package]\nname = "a"\nversion = "0.1"\n' > "$WORK/rsws/a/Cargo.toml"
 printf 'fn main() {}\n' > "$WORK/rsws/a/src/main.rs"
 ( cd "$WORK/rsws" && PORT=8080 </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q '^EXPOSE 8080 9001' "$WORK/rsws/Dockerfile-1" 2>/dev/null; then
+if grep -q '^EXPOSE 8080 9001' "$WORK/rsws/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: rust-expose-override";
 else FAIL=$((FAIL+1)); echo "FAIL: rust-expose-override"; fi
 _slow "rust-expose-override" "$_ts"
@@ -1015,10 +1015,10 @@ if want "scala-builder-apt"; then _ts=$SECONDS
 mk scalaapt; printf 'name := "demo"\nversion := "0.1"\n' > "$WORK/scalaapt/build.sbt"
 ( cd "$WORK/scalaapt" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
 # The maintained Temurin builder installs a pinned SBT release.
-_stage1_apk=$(awk '/^FROM /{n++} n==1 && /apk add/{c++} END{print c+0}' "$WORK/scalaapt/Dockerfile-1" 2>/dev/null)
-if grep -q 'eclipse-temurin:11-jdk' "$WORK/scalaapt/Dockerfile-1" 2>/dev/null \
-  && grep -q 'sbt-1.9.9.tgz' "$WORK/scalaapt/Dockerfile-1" 2>/dev/null \
-  && grep -q 'sha256sum -c' "$WORK/scalaapt/Dockerfile-1" 2>/dev/null \
+_stage1_apk=$(awk '/^FROM /{n++} n==1 && /apk add/{c++} END{print c+0}' "$WORK/scalaapt/Dockerfile" 2>/dev/null)
+if grep -q 'eclipse-temurin:11-jdk' "$WORK/scalaapt/Dockerfile" 2>/dev/null \
+  && grep -q 'sbt-1.9.9.tgz' "$WORK/scalaapt/Dockerfile" 2>/dev/null \
+  && grep -q 'sha256sum -c' "$WORK/scalaapt/Dockerfile" 2>/dev/null \
   && [ "${_stage1_apk:-1}" = "0" ]; then
     PASS=$((PASS+1)); echo "PASS: scala-builder-apt";
 else FAIL=$((FAIL+1)); echo "FAIL: scala-builder-apt"; fi
@@ -1031,11 +1031,11 @@ mk nodedev; printf '{"name":"d","lockfileVersion":3,"dependencies":{}}\n' > "$WO
 ( cd "$WORK/nodedev" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
 # Full install in builder (build toolchain = devDeps), prune after build,
 # NODE_ENV=production only in the runtime stage (npm honors it as omit=dev).
-if grep -q 'RUN npm ci' "$WORK/nodedev/Dockerfile-1" 2>/dev/null \
-  && grep -q 'RUN npm run build' "$WORK/nodedev/Dockerfile-1" 2>/dev/null \
-  && grep -q 'RUN npm prune --omit=dev' "$WORK/nodedev/Dockerfile-1" 2>/dev/null \
-  && ! grep -q 'npm ci --omit=dev' "$WORK/nodedev/Dockerfile-1" 2>/dev/null \
-  && [ "$(grep -c 'ENV NODE_ENV=production' "$WORK/nodedev/Dockerfile-1" 2>/dev/null)" = "1" ]; then
+if grep -q 'RUN npm ci' "$WORK/nodedev/Dockerfile" 2>/dev/null \
+  && grep -q 'RUN npm run build' "$WORK/nodedev/Dockerfile" 2>/dev/null \
+  && grep -q 'RUN npm prune --omit=dev' "$WORK/nodedev/Dockerfile" 2>/dev/null \
+  && ! grep -q 'npm ci --omit=dev' "$WORK/nodedev/Dockerfile" 2>/dev/null \
+  && [ "$(grep -c 'ENV NODE_ENV=production' "$WORK/nodedev/Dockerfile" 2>/dev/null)" = "1" ]; then
     PASS=$((PASS+1)); echo "PASS: node-builder-devdeps";
 else FAIL=$((FAIL+1)); echo "FAIL: node-builder-devdeps"; fi
 _slow "node-builder-devdeps" "$_ts"
@@ -1046,8 +1046,8 @@ mk nprune; printf '{"name":"t","main":"app.ts","dependencies":{"ts-node":"5.0.0"
           printf 'console.log(1)\n' > "$WORK/nprune/app.ts"
 ( cd "$WORK/nprune" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
 # ts-node runs at runtime: pruning devDeps would delete ts-node itself.
-if grep -q 'ts-node' "$WORK/nprune/Dockerfile-1" 2>/dev/null \
-  && ! grep -q 'npm prune' "$WORK/nprune/Dockerfile-1" 2>/dev/null; then
+if grep -q 'ts-node' "$WORK/nprune/Dockerfile" 2>/dev/null \
+  && ! grep -q 'npm prune' "$WORK/nprune/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: node-tsnode-no-prune";
 else FAIL=$((FAIL+1)); echo "FAIL: node-tsnode-no-prune"; fi
 _slow "node-tsnode-no-prune" "$_ts"
@@ -1057,8 +1057,8 @@ if want "health-found-wget"; then _ts=$SECONDS
 mk healfnd; printf 'module m\ngo 1.22\n' > "$WORK/healfnd/go.mod"
            printf 'package main\nimport "net/http"\nfunc main() { http.HandleFunc("/health", func(http.ResponseWriter, *http.Request) {}); http.ListenAndServe(":8080", nil) }\n' > "$WORK/healfnd/main.go"
 ( cd "$WORK/healfnd" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q '^HEALTHCHECK' "$WORK/healfnd/Dockerfile-1" 2>/dev/null \
-  && grep -q 'wget -qO- http://localhost:8080/health' "$WORK/healfnd/Dockerfile-1" 2>/dev/null; then
+if grep -q '^HEALTHCHECK' "$WORK/healfnd/Dockerfile" 2>/dev/null \
+  && grep -q 'wget -qO- http://localhost:8080/health' "$WORK/healfnd/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: health-found-wget";
 else FAIL=$((FAIL+1)); echo "FAIL: health-found-wget"; fi
 _slow "health-found-wget" "$_ts"
@@ -1072,8 +1072,8 @@ mk healgus; printf 'module m\ngo 1.22\n' > "$WORK/healgus/go.mod"
 ( cd "$WORK/healgus" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
 # Guessed /health would 404 forever: comment it out, never ship a probe
 # that keeps the container permanently unhealthy.
-if grep -q '^# HEALTHCHECK omitted:' "$WORK/healgus/Dockerfile-1" 2>/dev/null \
-  && ! grep -q '^HEALTHCHECK' "$WORK/healgus/Dockerfile-1" 2>/dev/null; then
+if grep -q '^# HEALTHCHECK omitted:' "$WORK/healgus/Dockerfile" 2>/dev/null \
+  && ! grep -q '^HEALTHCHECK' "$WORK/healgus/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: health-guessed-comment";
 else FAIL=$((FAIL+1)); echo "FAIL: health-guessed-comment"; fi
 _slow "health-guessed-comment" "$_ts"
@@ -1113,12 +1113,12 @@ printf 'module m\ngo 1.22\n' > "$WORK/ck2/go.mod"
 printf 'package main\nfunc main(){}\n' > "$WORK/ck2/main.go"
 printf '[remote "origin"]\n\turl = https://github.com/acme/one.git\n' > "$WORK/ck2/.git/config"
 ( cd "$WORK/ck2" && </dev/null bash "$SCRIPT" > out1.log 2>&1 )
-[ -f "$WORK/ck2/Dockerfile-2" ] || { FAIL=$((FAIL+1)); echo "FAIL: check-d2-drift (no baseline)"; _slow "check-d2-drift" "$_ts"; }
-if [ -f "$WORK/ck2/Dockerfile-2" ]; then
+[ -f "$WORK/ck2/Dockerfile.release" ] || { FAIL=$((FAIL+1)); echo "FAIL: check-d2-drift (no baseline)"; _slow "check-d2-drift" "$_ts"; }
+if [ -f "$WORK/ck2/Dockerfile.release" ]; then
   printf '[remote "origin"]\n\turl = https://github.com/acme/two.git\n' > "$WORK/ck2/.git/config"
   ( cd "$WORK/ck2" && </dev/null bash "$SCRIPT" --check > out2.log 2>&1 ); _rc=$?
-  if [ "$_rc" = "1" ] && grep -q 'DRIFT Dockerfile-2' "$WORK/ck2/out2.log" 2>/dev/null \
-    && [ ! -f "$WORK/ck2/Dockerfile-2.precheck" ]; then
+  if [ "$_rc" = "1" ] && grep -q 'DRIFT Dockerfile.release' "$WORK/ck2/out2.log" 2>/dev/null \
+    && [ ! -f "$WORK/ck2/Dockerfile.release.precheck" ]; then
       PASS=$((PASS+1)); echo "PASS: check-d2-drift";
   else FAIL=$((FAIL+1)); echo "FAIL: check-d2-drift (rc=$_rc)"; fi
 fi
@@ -1126,8 +1126,8 @@ _slow "check-d2-drift" "$_ts"
 else _skip "check-d2-drift"
 fi
 if want "swift-binary-name" "swift"; then _ts=$SECONDS
-_need "$WORK/swift/Dockerfile-1" "swift-binary-name" && {
-if grep -q 'CMD \["MyApp"\]' "$WORK/swift/Dockerfile-1" 2>/dev/null; then
+_need "$WORK/swift/Dockerfile" "swift-binary-name" && {
+if grep -q 'CMD \["MyApp"\]' "$WORK/swift/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: swift-binary-name";
 else FAIL=$((FAIL+1)); echo "FAIL: swift-binary-name"; fi; }
 _slow "swift-binary-name" "$_ts"
@@ -1138,8 +1138,8 @@ fi
 if want "quarkus-layout"; then _ts=$SECONDS
 mk quarkus; printf '<project><artifactId>q</artifactId><dependencies><dependency><groupId>io.quarkus</groupId></dependency></dependencies></project>\n' > "$WORK/quarkus/pom.xml"
 ( cd "$WORK/quarkus" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "quarkus-app/quarkus-run.jar" "$WORK/quarkus/Dockerfile-1" 2>/dev/null \
-  && ! grep -q "bootJar" "$WORK/quarkus/Dockerfile-1" 2>/dev/null; then
+if grep -q "quarkus-app/quarkus-run.jar" "$WORK/quarkus/Dockerfile" 2>/dev/null \
+  && ! grep -q "bootJar" "$WORK/quarkus/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: quarkus-layout";
 else FAIL=$((FAIL+1)); echo "FAIL: quarkus-layout"; fi
 _slow "quarkus-layout" "$_ts"
@@ -1156,8 +1156,8 @@ if want "node-fastify-cmd"; then _ts=$SECONDS
 mk fastifyapp; printf '{"name":"f","main":"app.js","scripts":{"start":"fastify start -l info app.js"},"dependencies":{"fastify":"^4.0.0","fastify-cli":"^4.4.0"}}\n' > "$WORK/fastifyapp/package.json"
           printf 'module.exports = async function (fastify, opts) {}\n' > "$WORK/fastifyapp/app.js"
 ( cd "$WORK/fastifyapp" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q 'CMD \["npm", "start"\]' "$WORK/fastifyapp/Dockerfile-1" 2>/dev/null \
-  && ! grep -q 'CMD \["node", "app.js"\]' "$WORK/fastifyapp/Dockerfile-1" 2>/dev/null; then
+if grep -q 'CMD \["npm", "start"\]' "$WORK/fastifyapp/Dockerfile" 2>/dev/null \
+  && ! grep -q 'CMD \["node", "app.js"\]' "$WORK/fastifyapp/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: node-fastify-cmd";
 else FAIL=$((FAIL+1)); echo "FAIL: node-fastify-cmd"; fi
 _slow "node-fastify-cmd" "$_ts"
@@ -1169,7 +1169,7 @@ mk ktplain; printf 'plugins { kotlin("jvm") }\n' > "$WORK/ktplain/build.gradle.k
           printf 'package cert\nfun main() { println("ok") }\n' > "$WORK/ktplain/src/main/kotlin/Main.kt"
 ( cd "$WORK/ktplain" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
 if grep -q 'Plain Kotlin entry: cert.MainKt' "$WORK/ktplain/out.log" 2>/dev/null \
-  && grep -q 'CMD \["java", "-cp"' "$WORK/ktplain/Dockerfile-1" 2>/dev/null; then
+  && grep -q 'CMD \["java", "-cp"' "$WORK/ktplain/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: kotlin-plain-entry";
 else FAIL=$((FAIL+1)); echo "FAIL: kotlin-plain-entry"; fi
 _slow "kotlin-plain-entry" "$_ts"
@@ -1179,9 +1179,9 @@ fi
 
 # Wave W: JVM packaging per framework (105-110)
 if want "ktor-installdist" "kt"; then _ts=$SECONDS
-_need "$WORK/kt/Dockerfile-1" "ktor-installdist" && {
-if grep -q "installDist" "$WORK/kt/Dockerfile-1" 2>/dev/null \
-  && grep -q "build/install" "$WORK/kt/Dockerfile-1" 2>/dev/null; then
+_need "$WORK/kt/Dockerfile" "ktor-installdist" && {
+if grep -q "installDist" "$WORK/kt/Dockerfile" 2>/dev/null \
+  && grep -q "build/install" "$WORK/kt/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: ktor-installdist";
 else FAIL=$((FAIL+1)); echo "FAIL: ktor-installdist"; fi; }
 _slow "ktor-installdist" "$_ts"
@@ -1191,8 +1191,8 @@ mk ktspring; printf 'plugins { kotlin("jvm"); id("org.springframework.boot") }\n
           mkdir -p "$WORK/ktspring/src"
 check "kotlin-spring-bootjar" "$WORK/ktspring" "bootJar"
 if want "scala-play-dist" "scala"; then _ts=$SECONDS
-_need "$WORK/scala/Dockerfile-1" "scala-play-dist" && {
-if grep -q "RUN sbt dist" "$WORK/scala/Dockerfile-1" 2>/dev/null; then
+_need "$WORK/scala/Dockerfile" "scala-play-dist" && {
+if grep -q "RUN sbt dist" "$WORK/scala/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: scala-play-dist";
 else FAIL=$((FAIL+1)); echo "FAIL: scala-play-dist"; fi; }
 _slow "scala-play-dist" "$_ts"
@@ -1200,9 +1200,9 @@ else _skip "scala-play-dist"
 fi
 # (scala-stage assert lives next to the scalaproj fixture, created later)
 if want "scala-plain-mainclass" "scala-cmd"; then _ts=$SECONDS
-_need "$WORK/scalacmd/Dockerfile-1" "scala-plain-mainclass" && {
-if grep -q "RUN sbt package" "$WORK/scalacmd/Dockerfile-1" 2>/dev/null \
-  && grep -q '"/app/\*", "com.demo.Main"' "$WORK/scalacmd/Dockerfile-1" 2>/dev/null; then
+_need "$WORK/scalacmd/Dockerfile" "scala-plain-mainclass" && {
+if grep -q "RUN sbt package" "$WORK/scalacmd/Dockerfile" 2>/dev/null \
+  && grep -q '"/app/\*", "com.demo.Main"' "$WORK/scalacmd/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: scala-plain-mainclass";
 else FAIL=$((FAIL+1)); echo "FAIL: scala-plain-mainclass"; fi; }
 _slow "scala-plain-mainclass" "$_ts"
@@ -1211,7 +1211,7 @@ fi
 if want "scala-plain-todo"; then _ts=$SECONDS
 mk scalaplain; printf 'name := "bare"\n' > "$WORK/scalaplain/build.sbt"
 ( cd "$WORK/scalaplain" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "TODO: set mainClass" "$WORK/scalaplain/Dockerfile-1" 2>/dev/null; then
+if grep -q "TODO: set mainClass" "$WORK/scalaplain/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: scala-plain-todo";
 else FAIL=$((FAIL+1)); echo "FAIL: scala-plain-todo"; fi
 _slow "scala-plain-todo" "$_ts"
@@ -1244,7 +1244,7 @@ if want "extra-copy-placement"; then _ts=$SECONDS
 mk extracopy; printf 'module e\ngo 1.22\n' > "$WORK/extracopy/go.mod"
           printf 'package main\nfunc main(){}\n' > "$WORK/extracopy/main.go"
 ( cd "$WORK/extracopy" && EXTRA_COPY="COPY ca.crt /etc/ssl/certs/" </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if awk '/ca\.crt/{f=1} /^USER /{if(f)ok=1; exit} END{exit !ok}' "$WORK/extracopy/Dockerfile-1" 2>/dev/null; then
+if awk '/ca\.crt/{f=1} /^USER /{if(f)ok=1; exit} END{exit !ok}' "$WORK/extracopy/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: extra-copy-placement";
 else FAIL=$((FAIL+1)); echo "FAIL: extra-copy-placement"; fi
 _slow "extra-copy-placement" "$_ts"
@@ -1261,8 +1261,8 @@ mk gradmulti; printf 'plugins { id("java") }\n' > "$WORK/gradmulti/build.gradle"
           printf "rootProject.name = 'm'\ninclude 'api'\n" > "$WORK/gradmulti/settings.gradle"
           mkdir -p "$WORK/gradmulti/src"
 ( cd "$WORK/gradmulti" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "^COPY \. \.$" "$WORK/gradmulti/Dockerfile-1" 2>/dev/null \
-  && ! grep -q "COPY src" "$WORK/gradmulti/Dockerfile-1" 2>/dev/null; then
+if grep -q "^COPY \. \.$" "$WORK/gradmulti/Dockerfile" 2>/dev/null \
+  && ! grep -q "COPY src" "$WORK/gradmulti/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: gradle-multi";
 else FAIL=$((FAIL+1)); echo "FAIL: gradle-multi"; fi
 _slow "gradle-multi" "$_ts"
@@ -1275,8 +1275,8 @@ if want "env-overrides"; then _ts=$SECONDS
 mk envover; printf 'module e\ngo 1.22\n' > "$WORK/envover/go.mod"
           printf 'package main\nfunc main(){}\n' > "$WORK/envover/main.go"
 ( cd "$WORK/envover" && PORT=3001 HEALTH=/ping </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "^EXPOSE 3001$" "$WORK/envover/Dockerfile-1" 2>/dev/null \
-  && grep -q "localhost:3001/ping" "$WORK/envover/Dockerfile-1" 2>/dev/null \
+if grep -q "^EXPOSE 3001$" "$WORK/envover/Dockerfile" 2>/dev/null \
+  && grep -q "localhost:3001/ping" "$WORK/envover/Dockerfile" 2>/dev/null \
   && ! grep -q "Guessed:" "$WORK/envover/out.log" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: env-overrides";
 else FAIL=$((FAIL+1)); echo "FAIL: env-overrides"; fi
@@ -1299,8 +1299,8 @@ mk confload; printf 'module c\ngo 1.22\n' > "$WORK/confload/go.mod"
           printf 'package main\nfunc main(){}\n' > "$WORK/confload/main.go"
           printf 'PORT=3002\nHEALTH=/alive\n' > "$WORK/confload/dockerfile.conf"
 ( cd "$WORK/confload" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "^EXPOSE 3002$" "$WORK/confload/Dockerfile-1" 2>/dev/null \
-  && grep -q "localhost:3002/alive" "$WORK/confload/Dockerfile-1" 2>/dev/null; then
+if grep -q "^EXPOSE 3002$" "$WORK/confload/Dockerfile" 2>/dev/null \
+  && grep -q "localhost:3002/alive" "$WORK/confload/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: conf-loads";
 else FAIL=$((FAIL+1)); echo "FAIL: conf-loads"; fi
 _slow "conf-loads" "$_ts"
@@ -1325,7 +1325,7 @@ mk fastmode; printf 'module f\ngo 1.22\n' > "$WORK/fastmode/go.mod"
           printf 'package main\nfunc main(){}\n' > "$WORK/fastmode/main.go"
 ( cd "$WORK/fastmode" && </dev/null bash "$SCRIPT" --fast --no-dockerfile-2 > out.log 2>&1 )
 if grep -q "fast: skipping" "$WORK/fastmode/out.log" 2>/dev/null \
-  && [ -f "$WORK/fastmode/Dockerfile-1" ]; then
+  && [ -f "$WORK/fastmode/Dockerfile" ]; then
     PASS=$((PASS+1)); echo "PASS: fast-skips-checks";
 else FAIL=$((FAIL+1)); echo "FAIL: fast-skips-checks"; fi
 _slow "fast-skips-checks" "$_ts"
@@ -1343,8 +1343,8 @@ if want "csharp-multi"; then _ts=$SECONDS
 mk csmulti; printf '<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><AssemblyName>A</AssemblyName></PropertyGroup></Project>\n' > "$WORK/csmulti/A.csproj"
           printf '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><AssemblyName>B</AssemblyName></PropertyGroup></Project>\n' > "$WORK/csmulti/B.csproj"
 ( cd "$WORK/csmulti" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "^COPY \. \.$" "$WORK/csmulti/Dockerfile-1" 2>/dev/null \
-  && ! grep -q 'COPY \*.csproj' "$WORK/csmulti/Dockerfile-1" 2>/dev/null; then
+if grep -q "^COPY \. \.$" "$WORK/csmulti/Dockerfile" 2>/dev/null \
+  && ! grep -q 'COPY \*.csproj' "$WORK/csmulti/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: csharp-multi";
 else FAIL=$((FAIL+1)); echo "FAIL: csharp-multi"; fi
 _slow "csharp-multi" "$_ts"
@@ -1355,9 +1355,9 @@ mk scalaproj; printf 'name := "sp"\n' > "$WORK/scalaproj/build.sbt"
           printf 'addSbtPlugin("com.github.sbt" %% "sbt-native-packager" %% "1.9.0")\n' > "$WORK/scalaproj/project/plugins.sbt"
 check "scala-project-dir" "$WORK/scalaproj" "COPY project/"
 if want "scala-stage" "scala-project-dir"; then _ts=$SECONDS
-_need "$WORK/scalaproj/Dockerfile-1" "scala-stage" && {
-if grep -q "RUN sbt stage" "$WORK/scalaproj/Dockerfile-1" 2>/dev/null \
-  && grep -q "stage/bin/sp" "$WORK/scalaproj/Dockerfile-1" 2>/dev/null; then
+_need "$WORK/scalaproj/Dockerfile" "scala-stage" && {
+if grep -q "RUN sbt stage" "$WORK/scalaproj/Dockerfile" 2>/dev/null \
+  && grep -q "stage/bin/sp" "$WORK/scalaproj/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: scala-stage";
 else FAIL=$((FAIL+1)); echo "FAIL: scala-stage"; fi; }
 _slow "scala-stage" "$_ts"
@@ -1375,9 +1375,9 @@ mk rustclient; printf '[package]\nname = "rc"\nversion = "0.1.0"\n' > "$WORK/rus
 if want "rust-client-lean"; then _ts=$SECONDS
 # EXPOSE deliberately stays (documentation-only; static_ok requires it).
 # HEALTHCHECK + default VOLUME must go, with the marker in their place.
-if ! grep -q "^HEALTHCHECK" "$WORK/rustclient/Dockerfile-1" 2>/dev/null \
-  && grep -q "^# no HEALTHCHECK: client shape" "$WORK/rustclient/Dockerfile-1" 2>/dev/null \
-  && ! grep -q 'VOLUME \["/data", "/logs"\]' "$WORK/rustclient/Dockerfile-1" 2>/dev/null \
+if ! grep -q "^HEALTHCHECK" "$WORK/rustclient/Dockerfile" 2>/dev/null \
+  && grep -q "^# no HEALTHCHECK: client shape" "$WORK/rustclient/Dockerfile" 2>/dev/null \
+  && ! grep -q 'VOLUME \["/data", "/logs"\]' "$WORK/rustclient/Dockerfile" 2>/dev/null \
   && grep -q "Client shape" "$WORK/rustclient/out.log" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: rust-client-lean";
 else FAIL=$((FAIL+1)); echo "FAIL: rust-client-lean"; fi
@@ -1385,7 +1385,7 @@ _slow "rust-client-lean" "$_ts"
 else _skip "rust-client-lean"
 fi
 if want "rust-tls-libs"; then _ts=$SECONDS
-if grep -q "tini ca-certificates wget openssl" "$WORK/rustclient/Dockerfile-1" 2>/dev/null; then
+if grep -q "tini ca-certificates wget openssl" "$WORK/rustclient/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: rust-tls-libs";
 else FAIL=$((FAIL+1)); echo "FAIL: rust-tls-libs"; fi
 _slow "rust-tls-libs" "$_ts"
@@ -1404,12 +1404,12 @@ mk rustnd; printf '[package]\nname = "rcn"\nversion = "0.1.0"\n' > "$WORK/rustnd
           mkdir -p "$WORK/rustnd/src"
           printf 'use std::env;\nfn main() { let u = env::var("SVC_URL").unwrap_or("http://localhost:3001".to_string()); println!("{}", u); loop { std::thread::sleep(std::time::Duration::from_secs(3600)); } }\n' > "$WORK/rustnd/src/main.rs"
 ( cd "$WORK/rustnd" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if ! grep -q "^HEALTHCHECK" "$WORK/rustnd/Dockerfile-1" 2>/dev/null \
-  && grep -q "^# no HEALTHCHECK: client shape" "$WORK/rustnd/Dockerfile-1" 2>/dev/null \
-  && ! grep -q "^VOLUME " "$WORK/rustnd/Dockerfile-1" 2>/dev/null \
-  && ! grep -q "mkdir -p /data /logs" "$WORK/rustnd/Dockerfile-1" 2>/dev/null \
-  && ! grep -q " -p " "$WORK/rustnd/Dockerfile-1" 2>/dev/null \
-  && grep -q "^EXPOSE " "$WORK/rustnd/Dockerfile-1" 2>/dev/null \
+if ! grep -q "^HEALTHCHECK" "$WORK/rustnd/Dockerfile" 2>/dev/null \
+  && grep -q "^# no HEALTHCHECK: client shape" "$WORK/rustnd/Dockerfile" 2>/dev/null \
+  && ! grep -q "^VOLUME " "$WORK/rustnd/Dockerfile" 2>/dev/null \
+  && ! grep -q "mkdir -p /data /logs" "$WORK/rustnd/Dockerfile" 2>/dev/null \
+  && ! grep -q " -p " "$WORK/rustnd/Dockerfile" 2>/dev/null \
+  && grep -q "^EXPOSE " "$WORK/rustnd/Dockerfile" 2>/dev/null \
   && grep -q "Client shape" "$WORK/rustnd/out.log" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: rust-client-nodoor";
 else FAIL=$((FAIL+1)); echo "FAIL: rust-client-nodoor"; fi
@@ -1428,15 +1428,15 @@ mk rustrb; printf '[package]\nname = "rb"\nversion = "0.1.0"\n' > "$WORK/rustrb/
           printf 'fn main() { println!("real"); }\n' > "$WORK/rustrb/src/main.rs"
 ( cd "$WORK/rustrb" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
 if want "rust-rebuild-touch"; then _ts=$SECONDS
-if grep -q "find . -path ./target -prune -o -name '\*.rs' -exec touch" "$WORK/rustrb/Dockerfile-1" 2>/dev/null \
-  && grep -q "cargo build --release" "$WORK/rustrb/Dockerfile-1" 2>/dev/null; then
+if grep -q "find . -path ./target -prune -o -name '\*.rs' -exec touch" "$WORK/rustrb/Dockerfile" 2>/dev/null \
+  && grep -q "cargo build --release" "$WORK/rustrb/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: rust-rebuild-touch";
 else FAIL=$((FAIL+1)); echo "FAIL: rust-rebuild-touch"; fi
 _slow "rust-rebuild-touch" "$_ts"
 else _skip "rust-rebuild-touch"
 fi
 if want "rust-static-openssl"; then _ts=$SECONDS
-if grep -q "openssl-libs-static" "$WORK/rustrb/Dockerfile-1" 2>/dev/null; then
+if grep -q "openssl-libs-static" "$WORK/rustrb/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: rust-static-openssl";
 else FAIL=$((FAIL+1)); echo "FAIL: rust-static-openssl"; fi
 _slow "rust-static-openssl" "$_ts"
@@ -1456,8 +1456,8 @@ mk rustlb; printf '[package]\nname = "lb"\nversion = "0.1.0"\n\n[lib]\nname = "l
           printf 'fn main() {}\n' > "$WORK/rustlb/src/main.rs"
           printf 'pub fn f() {}\n' > "$WORK/rustlb/src/lib.rs"
 ( cd "$WORK/rustlb" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q 'echo "" > src/lib.rs' "$WORK/rustlb/Dockerfile-1" 2>/dev/null \
-  && grep -q 'fn main(){}' "$WORK/rustlb/Dockerfile-1" 2>/dev/null; then
+if grep -q 'echo "" > src/lib.rs' "$WORK/rustlb/Dockerfile" 2>/dev/null \
+  && grep -q 'fn main(){}' "$WORK/rustlb/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: rust-lib-bin-dummy";
 else FAIL=$((FAIL+1)); echo "FAIL: rust-lib-bin-dummy"; fi
 _slow "rust-lib-bin-dummy" "$_ts"
@@ -1481,14 +1481,14 @@ mk rustd2; printf '[package]\nname = "rd2"\nversion = "0.1.0"\n' > "$WORK/rustd2
 mkdir -p "$WORK/rustd2/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/rd2.git\n' > "$WORK/rustd2/.git/config"
 ( cd "$WORK/rustd2" && PORT=3000 </dev/null bash "$SCRIPT" > out.log 2>&1 )
-if grep -q "^EXPOSE 3000$" "$WORK/rustd2/Dockerfile-2" 2>/dev/null && ! grep -q "9001" "$WORK/rustd2/Dockerfile-2" 2>/dev/null; then
+if grep -q "^EXPOSE 3000$" "$WORK/rustd2/Dockerfile.release" 2>/dev/null && ! grep -q "9001" "$WORK/rustd2/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: rust-d2-expose";
 else FAIL=$((FAIL+1)); echo "FAIL: rust-d2-expose"; fi
 _slow "rust-d2-expose" "$_ts"
 else _skip "rust-d2-expose"
 fi
 
-# Wave I4: Dockerfile-2 smoke for every language (fake remote -> no prompt).
+# Wave I4: Dockerfile.release smoke for every language (fake remote -> no prompt).
 # Catches the next stage-name/download-template bug class automatically.
 for t in py go node rust1 rustws javamvn ruby cs php kt swift scala ex clj hs; do
     want "d2-$t" || { _skip "d2-$t"; continue; }
@@ -1501,15 +1501,15 @@ for t in py go node rust1 rustws javamvn ruby cs php kt swift scala ex clj hs; d
     rc=$?
     ok=1
     [ $rc -ne 0 ] && ok=0
-    [ -f "$d/Dockerfile-2" ] || ok=0
+    [ -f "$d/Dockerfile.release" ] || ok=0
     # D2 has no USER/EXPOSE in registry-install variants - stage check only
     # stage names cannot contain spaces - word splitting intended
     # shellcheck disable=SC2013
-    for st in $(grep -oE '\-\-from=[^ ]+' "$d/Dockerfile-2" 2>/dev/null | sed 's/--from=//' | sort -u); do
+    for st in $(grep -oE '\-\-from=[^ ]+' "$d/Dockerfile.release" 2>/dev/null | sed 's/--from=//' | sort -u); do
         case "$st" in *:*|*/*) continue;; esac
-        grep -qE "^FROM .* AS $st( |$)" "$d/Dockerfile-2" 2>/dev/null || ok=0
+        grep -qE "^FROM .* AS $st( |$)" "$d/Dockerfile.release" 2>/dev/null || ok=0
     done
-    grep -q "alpine:latest" "$d/Dockerfile-2" 2>/dev/null && ok=0
+    grep -q "alpine:latest" "$d/Dockerfile.release" 2>/dev/null && ok=0
     if [ "$ok" = "1" ]; then PASS=$((PASS+1)); echo "PASS: d2-$t";
     else FAIL=$((FAIL+1)); echo "FAIL: d2-$t (see $d/out.log)"; fi
     _slow "d2-$t" "$_ts"
@@ -1518,10 +1518,10 @@ done
 # bug-038: the download command must ship literally to build time - an
 # executed-at-generation curl would leave no such line in the file.
 if want "csharp-d2-content" "d2-cs"; then _ts=$SECONDS
-_need "$WORK/d2-cs/Dockerfile-2" "csharp-d2-content" && {
-if grep -q '\.dll' "$WORK/d2-cs/Dockerfile-2" 2>/dev/null \
-  && grep -q "unzip" "$WORK/d2-cs/Dockerfile-2" 2>/dev/null \
-  && grep -qF 'RELEASE_JSON="$(curl -fsSL https://api.github.com/repos/' "$WORK/d2-cs/Dockerfile-2" 2>/dev/null; then
+_need "$WORK/d2-cs/Dockerfile.release" "csharp-d2-content" && {
+if grep -q '\.dll' "$WORK/d2-cs/Dockerfile.release" 2>/dev/null \
+  && grep -q "unzip" "$WORK/d2-cs/Dockerfile.release" 2>/dev/null \
+  && grep -qF 'RELEASE_JSON="$(curl -fsSL https://api.github.com/repos/' "$WORK/d2-cs/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: csharp-d2-content";
 else FAIL=$((FAIL+1)); echo "FAIL: csharp-d2-content"; fi; }
 _slow "csharp-d2-content" "$_ts"
@@ -1529,66 +1529,66 @@ else _skip "csharp-d2-content"
 fi
 # bug-051 D2 consumers (bug-041 rule: producer key passed to want()).
 if want "python-d2-source" "d2-py"; then _ts=$SECONDS
-_need "$WORK/d2-py/Dockerfile-2" "python-d2-source" && {
-if grep -q '^COPY \. \.' "$WORK/d2-py/Dockerfile-2" 2>/dev/null; then
+_need "$WORK/d2-py/Dockerfile.release" "python-d2-source" && {
+if grep -q '^COPY \. \.' "$WORK/d2-py/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: python-d2-source";
 else FAIL=$((FAIL+1)); echo "FAIL: python-d2-source"; fi; }
 _slow "python-d2-source" "$_ts"
 else _skip "python-d2-source"
 fi
 if want "php-d2-source" "d2-php"; then _ts=$SECONDS
-_need "$WORK/d2-php/Dockerfile-2" "php-d2-source" && {
-if grep -q '^COPY \. \.' "$WORK/d2-php/Dockerfile-2" 2>/dev/null \
-  && grep -q 'php-fpm --nodaemonize' "$WORK/d2-php/Dockerfile-2" 2>/dev/null \
-  && grep -q 'nginx -g' "$WORK/d2-php/Dockerfile-2" 2>/dev/null \
-  && ! grep -q 'php -S' "$WORK/d2-php/Dockerfile-2" 2>/dev/null \
-  && ! grep -q 'artisan.*serve' "$WORK/d2-php/Dockerfile-2" 2>/dev/null; then
+_need "$WORK/d2-php/Dockerfile.release" "php-d2-source" && {
+if grep -q '^COPY \. \.' "$WORK/d2-php/Dockerfile.release" 2>/dev/null \
+  && grep -q 'php-fpm --nodaemonize' "$WORK/d2-php/Dockerfile.release" 2>/dev/null \
+  && grep -q 'nginx -g' "$WORK/d2-php/Dockerfile.release" 2>/dev/null \
+  && ! grep -q 'php -S' "$WORK/d2-php/Dockerfile.release" 2>/dev/null \
+  && ! grep -q 'artisan.*serve' "$WORK/d2-php/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: php-d2-source";
 else FAIL=$((FAIL+1)); echo "FAIL: php-d2-source"; fi; }
 _slow "php-d2-source" "$_ts"
 else _skip "php-d2-source"
 fi
 if want "ruby-d2-source" "d2-ruby"; then _ts=$SECONDS
-_need "$WORK/d2-ruby/Dockerfile-2" "ruby-d2-source" && {
-if grep -q '^COPY \. \.' "$WORK/d2-ruby/Dockerfile-2" 2>/dev/null \
-  && ! grep -q 'bundle install --local' "$WORK/d2-ruby/Dockerfile-2" 2>/dev/null; then
+_need "$WORK/d2-ruby/Dockerfile.release" "ruby-d2-source" && {
+if grep -q '^COPY \. \.' "$WORK/d2-ruby/Dockerfile.release" 2>/dev/null \
+  && ! grep -q 'bundle install --local' "$WORK/d2-ruby/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: ruby-d2-source";
 else FAIL=$((FAIL+1)); echo "FAIL: ruby-d2-source"; fi; }
 _slow "ruby-d2-source" "$_ts"
 else _skip "ruby-d2-source"
 fi
 if want "d2-ignore-dsstore" "d2-py"; then _ts=$SECONDS
-_need "$WORK/d2-py/.dockerignore-2" "d2-ignore-dsstore" && {
-if grep -q '^\.DS_Store$' "$WORK/d2-py/.dockerignore-2" 2>/dev/null \
-  && grep -q '^vendor/\*$' "$WORK/d2-py/.dockerignore-2" 2>/dev/null \
-  && grep -q '^!vendor/cache/$' "$WORK/d2-py/.dockerignore-2" 2>/dev/null; then
+_need "$WORK/d2-py/Dockerfile.release.dockerignore" "d2-ignore-dsstore" && {
+if grep -q '^\.DS_Store$' "$WORK/d2-py/Dockerfile.release.dockerignore" 2>/dev/null \
+  && grep -q '^vendor/\*$' "$WORK/d2-py/Dockerfile.release.dockerignore" 2>/dev/null \
+  && grep -q '^!vendor/cache/$' "$WORK/d2-py/Dockerfile.release.dockerignore" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: d2-ignore-dsstore";
 else FAIL=$((FAIL+1)); echo "FAIL: d2-ignore-dsstore"; fi; }
 _slow "d2-ignore-dsstore" "$_ts"
 else _skip "d2-ignore-dsstore"
 fi
 if want "d2-java-release" "d2-javamvn"; then _ts=$SECONDS
-_need "$WORK/d2-javamvn/Dockerfile-2" "d2-java-release" && {
-if grep -Fq 'if [ "$RELEASE" = "latest" ]' "$WORK/d2-javamvn/Dockerfile-2" 2>/dev/null \
-  && grep -q 'sha256sum -c' "$WORK/d2-javamvn/Dockerfile-2" 2>/dev/null; then
+_need "$WORK/d2-javamvn/Dockerfile.release" "d2-java-release" && {
+if grep -Fq 'if [ "$RELEASE" = "latest" ]' "$WORK/d2-javamvn/Dockerfile.release" 2>/dev/null \
+  && grep -q 'sha256sum -c' "$WORK/d2-javamvn/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: d2-java-release";
 else FAIL=$((FAIL+1)); echo "FAIL: d2-java-release"; fi; }
 _slow "d2-java-release" "$_ts"
 else _skip "d2-java-release"
 fi
 if want "d2-swift-arch" "d2-swift"; then _ts=$SECONDS
-_need "$WORK/d2-swift/Dockerfile-2" "d2-swift-arch" && {
-if grep -q 'ARG TARGETARCH' "$WORK/d2-swift/Dockerfile-2" 2>/dev/null \
-  && grep -q 'ARCH_RE=' "$WORK/d2-swift/Dockerfile-2" 2>/dev/null \
-  && grep -q 'sha256sum -c' "$WORK/d2-swift/Dockerfile-2" 2>/dev/null; then
+_need "$WORK/d2-swift/Dockerfile.release" "d2-swift-arch" && {
+if grep -q 'ARG TARGETARCH' "$WORK/d2-swift/Dockerfile.release" 2>/dev/null \
+  && grep -q 'ARCH_RE=' "$WORK/d2-swift/Dockerfile.release" 2>/dev/null \
+  && grep -q 'sha256sum -c' "$WORK/d2-swift/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: d2-swift-arch";
 else FAIL=$((FAIL+1)); echo "FAIL: d2-swift-arch"; fi; }
 _slow "d2-swift-arch" "$_ts"
 else _skip "d2-swift-arch"
 fi
 if want "d2-arch-warning" "d2-go"; then _ts=$SECONDS
-_need "$WORK/d2-go/Dockerfile-2" "d2-go" && {
-if grep -q 'WARNING: unsupported TARGETARCH' "$WORK/d2-go/Dockerfile-2" 2>/dev/null; then
+_need "$WORK/d2-go/Dockerfile.release" "d2-go" && {
+if grep -q 'WARNING: unsupported TARGETARCH' "$WORK/d2-go/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: d2-arch-warning";
 else FAIL=$((FAIL+1)); echo "FAIL: d2-arch-warning"; fi; }
 _slow "d2-arch-warning" "$_ts"
@@ -1634,10 +1634,10 @@ if want "micronaut-gradle"; then _ts=$SECONDS
 mk mngradle; printf 'plugins { id("io.micronaut.application") }\n' > "$WORK/mngradle/build.gradle"
           mkdir -p "$WORK/mngradle/src"
 ( cd "$WORK/mngradle" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "shadowJar" "$WORK/mngradle/Dockerfile-1" 2>/dev/null \
-  && grep -q 'ls -t /app/build/libs/' "$WORK/mngradle/Dockerfile-1" 2>/dev/null \
-  && grep -q 'COPY --from=builder /app/app.jar /app/app.jar' "$WORK/mngradle/Dockerfile-1" 2>/dev/null \
-  && ! grep -q "bootJar" "$WORK/mngradle/Dockerfile-1" 2>/dev/null; then
+if grep -q "shadowJar" "$WORK/mngradle/Dockerfile" 2>/dev/null \
+  && grep -q 'ls -t /app/build/libs/' "$WORK/mngradle/Dockerfile" 2>/dev/null \
+  && grep -q 'COPY --from=builder /app/app.jar /app/app.jar' "$WORK/mngradle/Dockerfile" 2>/dev/null \
+  && ! grep -q "bootJar" "$WORK/mngradle/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: micronaut-gradle";
 else FAIL=$((FAIL+1)); echo "FAIL: micronaut-gradle"; fi
 _slow "micronaut-gradle" "$_ts"
@@ -1646,8 +1646,8 @@ fi
 if want "micronaut-maven"; then _ts=$SECONDS
 mk mnmaven; printf '<project><artifactId>m</artifactId><dependencies><dependency><groupId>io.micronaut</groupId></dependency></dependencies></project>\n' > "$WORK/mnmaven/pom.xml"
 ( cd "$WORK/mnmaven" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "package -DskipTests" "$WORK/mnmaven/Dockerfile-1" 2>/dev/null \
-  && grep -q "target/\*.jar" "$WORK/mnmaven/Dockerfile-1" 2>/dev/null; then
+if grep -q "package -DskipTests" "$WORK/mnmaven/Dockerfile" 2>/dev/null \
+  && grep -q "target/\*.jar" "$WORK/mnmaven/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: micronaut-maven";
 else FAIL=$((FAIL+1)); echo "FAIL: micronaut-maven"; fi
 _slow "micronaut-maven" "$_ts"
@@ -1658,16 +1658,16 @@ mk nodestart; printf '{"name":"s","scripts":{"start":"node server.js"}}\n' > "$W
 mkdir -p "$WORK/nodestart/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/s.git\n' > "$WORK/nodestart/.git/config"
 ( cd "$WORK/nodestart" && </dev/null bash "$SCRIPT" > out.log 2>&1 )
-if grep -q '"npm", "start"' "$WORK/nodestart/Dockerfile-2" 2>/dev/null \
-  && ! grep -q "require(" "$WORK/nodestart/Dockerfile-2" 2>/dev/null; then
+if grep -q '"npm", "start"' "$WORK/nodestart/Dockerfile.release" 2>/dev/null \
+  && ! grep -q "require(" "$WORK/nodestart/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: node-d2-start-tier";
 else FAIL=$((FAIL+1)); echo "FAIL: node-d2-start-tier"; fi
 _slow "node-d2-start-tier" "$_ts"
 else _skip "node-d2-start-tier"
 fi
 if want "java-d2-content" "d2-javamvn"; then _ts=$SECONDS
-_need "$WORK/d2-javamvn/Dockerfile-2" "java-d2-content" && {
-if grep -q "app.jar" "$WORK/d2-javamvn/Dockerfile-2" 2>/dev/null; then
+_need "$WORK/d2-javamvn/Dockerfile.release" "java-d2-content" && {
+if grep -q "app.jar" "$WORK/d2-javamvn/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: java-d2-content";
 else FAIL=$((FAIL+1)); echo "FAIL: java-d2-content"; fi; }
 _slow "java-d2-content" "$_ts"
@@ -1678,8 +1678,8 @@ fi
 mk rubynolock; printf "source 'https://rubygems.org'\ngem 'rack'\n" > "$WORK/rubynolock/Gemfile"
 check "ruby-nolock-d1" "$WORK/rubynolock" "COPY Gemfile ./"
 if want "rackup-generic-port" "ruby-nolock-d1"; then _ts=$SECONDS
-_need "$WORK/rubynolock/Dockerfile-1" "rackup-generic-port" && {
-if grep -q 'rackup", "-p"' "$WORK/rubynolock/Dockerfile-1" 2>/dev/null; then
+_need "$WORK/rubynolock/Dockerfile" "rackup-generic-port" && {
+if grep -q 'rackup", "-p"' "$WORK/rubynolock/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: rackup-generic-port";
 else FAIL=$((FAIL+1)); echo "FAIL: rackup-generic-port"; fi; }
 _slow "rackup-generic-port" "$_ts"
@@ -1700,9 +1700,9 @@ mk pyuv; printf '[project]\nname="u"\ndependencies=["fastapi"]\n' > "$WORK/pyuv/
           printf 'from fastapi import FastAPI\napp = FastAPI()\n' > "$WORK/pyuv/main.py"
 check "py-uv-sync" "$WORK/pyuv" "uv sync --frozen"
 if want "py-uv-venv" "py-uv-sync"; then _ts=$SECONDS
-_need "$WORK/pyuv/Dockerfile-1" "py-uv-venv" && {
-if grep -q ".venv" "$WORK/pyuv/Dockerfile-1" 2>/dev/null \
-  && grep -q "ghcr.io/astral-sh/uv" "$WORK/pyuv/Dockerfile-1" 2>/dev/null; then
+_need "$WORK/pyuv/Dockerfile" "py-uv-venv" && {
+if grep -q ".venv" "$WORK/pyuv/Dockerfile" 2>/dev/null \
+  && grep -q "ghcr.io/astral-sh/uv" "$WORK/pyuv/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: py-uv-venv";
 else FAIL=$((FAIL+1)); echo "FAIL: py-uv-venv"; fi; }
 _slow "py-uv-venv" "$_ts"
@@ -1727,7 +1727,7 @@ mkdir -p "$WORK/mono2/frontend" "$WORK/mono2/backend"
 printf '{"name":"fe"}\n' > "$WORK/mono2/frontend/package.json"
 printf '<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><AssemblyName>W</AssemblyName></PropertyGroup></Project>\n' > "$WORK/mono2/backend/W.csproj"
 ( cd "$WORK/mono2" && </dev/null bash "$SCRIPT" --all --no-dockerfile-2 > out.log 2>&1 )
-if [ -f "$WORK/mono2/frontend.Dockerfile-1" ] && [ -f "$WORK/mono2/backend.Dockerfile-1" ]; then
+if [ -f "$WORK/mono2/frontend.Dockerfile" ] && [ -f "$WORK/mono2/backend.Dockerfile" ]; then
     PASS=$((PASS+1)); echo "PASS: monorepo-csharp";
 else FAIL=$((FAIL+1)); echo "FAIL: monorepo-csharp"; fi
 _slow "monorepo-csharp" "$_ts"
@@ -1740,8 +1740,8 @@ mk pyd2uv; printf '[project]\nname="u"\ndependencies=["fastapi"]\n' > "$WORK/pyd
 mkdir -p "$WORK/pyd2uv/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/pyu.git\n' > "$WORK/pyd2uv/.git/config"
 ( cd "$WORK/pyd2uv" && </dev/null bash "$SCRIPT" > out.log 2>&1 )
-if grep -q "uv pip install --system" "$WORK/pyd2uv/Dockerfile-2" 2>/dev/null \
-  && grep -q "ghcr.io/astral-sh/uv" "$WORK/pyd2uv/Dockerfile-2" 2>/dev/null; then
+if grep -q "uv pip install --system" "$WORK/pyd2uv/Dockerfile.release" 2>/dev/null \
+  && grep -q "ghcr.io/astral-sh/uv" "$WORK/pyd2uv/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: python-d2-uv";
 else FAIL=$((FAIL+1)); echo "FAIL: python-d2-uv"; fi
 _slow "python-d2-uv" "$_ts"
@@ -1751,8 +1751,8 @@ if want "maven-settings-secret"; then _ts=$SECONDS
 mk mvnpriv; printf '<project><artifactId>m</artifactId></project>\n' > "$WORK/mvnpriv/pom.xml"
           printf '<settings/>\n' > "$WORK/mvnpriv/settings.xml"
 ( cd "$WORK/mvnpriv" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "mount=type=secret,id=maven" "$WORK/mvnpriv/Dockerfile-1" 2>/dev/null \
-  && grep -q "^settings.xml$" "$WORK/mvnpriv/.dockerignore-1" 2>/dev/null; then
+if grep -q "mount=type=secret,id=maven" "$WORK/mvnpriv/Dockerfile" 2>/dev/null \
+  && grep -q "^settings.xml$" "$WORK/mvnpriv/.dockerignore" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: maven-settings-secret";
 else FAIL=$((FAIL+1)); echo "FAIL: maven-settings-secret"; fi
 _slow "maven-settings-secret" "$_ts"
@@ -1779,8 +1779,8 @@ mk pyd2flask; printf 'Flask==3.0\ngunicorn==22.0\n' > "$WORK/pyd2flask/requireme
 mkdir -p "$WORK/pyd2flask/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/fl.git\n' > "$WORK/pyd2flask/.git/config"
 ( cd "$WORK/pyd2flask" && </dev/null bash "$SCRIPT" > out.log 2>&1 )
-if grep -q 'gunicorn", "--bind"' "$WORK/pyd2flask/Dockerfile-2" 2>/dev/null \
-  && ! grep -q "uvicorn" "$WORK/pyd2flask/Dockerfile-2" 2>/dev/null; then
+if grep -q 'gunicorn", "--bind"' "$WORK/pyd2flask/Dockerfile.release" 2>/dev/null \
+  && ! grep -q "uvicorn" "$WORK/pyd2flask/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: python-d2-flask";
 else FAIL=$((FAIL+1)); echo "FAIL: python-d2-flask"; fi
 _slow "python-d2-flask" "$_ts"
@@ -1804,26 +1804,26 @@ mk cheatsh; printf '{"name":"cs"}\n' > "$WORK/cheatsh/package.json"
           printf 'console.log(process.env.API_URL, process.env.API_TOKEN)\n' > "$WORK/cheatsh/index.js"
           printf 'registry=https://npm.private/\n' > "$WORK/cheatsh/.npmrc"
 ( cd "$WORK/cheatsh" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "# docker build -t cheatsh:1 -f Dockerfile-1" "$WORK/cheatsh/Dockerfile-1" 2>/dev/null \
-  && ! grep -q -- "--build-arg API_URL=" "$WORK/cheatsh/Dockerfile-1" 2>/dev/null \
-  && grep -q -- "--secret id=npmrc" "$WORK/cheatsh/Dockerfile-1" 2>/dev/null \
-  && grep -q -- "-e API_URL=" "$WORK/cheatsh/Dockerfile-1" 2>/dev/null \
-  && grep -q -- "-e API_TOKEN=" "$WORK/cheatsh/Dockerfile-1" 2>/dev/null \
-  && grep -qE '^#   cheatsh:1$' "$WORK/cheatsh/Dockerfile-1" 2>/dev/null \
-  && ! grep -q "cheatsh:1 -e" "$WORK/cheatsh/Dockerfile-1" 2>/dev/null; then
+if grep -q "# docker build -t cheatsh:1 -f Dockerfile" "$WORK/cheatsh/Dockerfile" 2>/dev/null \
+  && ! grep -q -- "--build-arg API_URL=" "$WORK/cheatsh/Dockerfile" 2>/dev/null \
+  && grep -q -- "--secret id=npmrc" "$WORK/cheatsh/Dockerfile" 2>/dev/null \
+  && grep -q -- "-e API_URL=" "$WORK/cheatsh/Dockerfile" 2>/dev/null \
+  && grep -q -- "-e API_TOKEN=" "$WORK/cheatsh/Dockerfile" 2>/dev/null \
+  && grep -qE '^#   cheatsh:1$' "$WORK/cheatsh/Dockerfile" 2>/dev/null \
+  && ! grep -q "cheatsh:1 -e" "$WORK/cheatsh/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: build-cheatsheet";
 else FAIL=$((FAIL+1)); echo "FAIL: build-cheatsheet"; fi
 _slow "build-cheatsheet" "$_ts"
 else _skip "build-cheatsheet"
 fi
-# .dockerignore-2 must exclude secrets exactly like -1 (D2 COPYs context too).
+# Dockerfile.release.dockerignore must exclude secrets exactly like -1 (D2 COPYs context too).
 if want "ignore2-secrets"; then _ts=$SECONDS
 mk ign2; printf '{"name":"i2"}\n' > "$WORK/ign2/package.json"
           printf 'registry=https://npm.private/\n' > "$WORK/ign2/.npmrc"
 mkdir -p "$WORK/ign2/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/i2.git\n' > "$WORK/ign2/.git/config"
 ( cd "$WORK/ign2" && </dev/null bash "$SCRIPT" > out.log 2>&1 )
-if grep -q "^\.npmrc$" "$WORK/ign2/.dockerignore-2" 2>/dev/null; then
+if grep -q "^\.npmrc$" "$WORK/ign2/Dockerfile.release.dockerignore" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: ignore2-secrets";
 else FAIL=$((FAIL+1)); echo "FAIL: ignore2-secrets"; fi
 _slow "ignore2-secrets" "$_ts"
@@ -2030,9 +2030,9 @@ mk denoapp; printf '{"tasks":{"start":"deno run --allow-all main.ts"}}\n' > "$WO
           printf 'console.log("hi")\n' > "$WORK/denoapp/main.ts"
 check "deno-task-start" "$WORK/denoapp" 'deno", "task", "start"'
 if want "deno-runtime" "deno-task-start"; then _ts=$SECONDS
-_need "$WORK/denoapp/Dockerfile-1" "deno-runtime" && {
-if grep -q "denoland/deno:alpine" "$WORK/denoapp/Dockerfile-1" 2>/dev/null \
-  && grep -q "DENO_DIR" "$WORK/denoapp/Dockerfile-1" 2>/dev/null; then
+_need "$WORK/denoapp/Dockerfile" "deno-runtime" && {
+if grep -q "denoland/deno:alpine" "$WORK/denoapp/Dockerfile" 2>/dev/null \
+  && grep -q "DENO_DIR" "$WORK/denoapp/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: deno-runtime";
 else FAIL=$((FAIL+1)); echo "FAIL: deno-runtime"; fi; }
 _slow "deno-runtime" "$_ts"
@@ -2051,9 +2051,9 @@ mk pyconda; printf 'name: myenv\ndependencies:\n  - python=3.12\n  - pip\n' > "$
           printf 'from fastapi import FastAPI\napp = FastAPI()\n' > "$WORK/pyconda/main.py"
 check "py-conda" "$WORK/pyconda" "conda env create"
 if want "py-conda-image" "py-conda"; then _ts=$SECONDS
-_need "$WORK/pyconda/Dockerfile-1" "py-conda-image" && {
-if grep -q "continuumio/miniconda3" "$WORK/pyconda/Dockerfile-1" 2>/dev/null \
-  && grep -q "CONDA_DEFAULT_ENV=myenv" "$WORK/pyconda/Dockerfile-1" 2>/dev/null; then
+_need "$WORK/pyconda/Dockerfile" "py-conda-image" && {
+if grep -q "continuumio/miniconda3" "$WORK/pyconda/Dockerfile" 2>/dev/null \
+  && grep -q "CONDA_DEFAULT_ENV=myenv" "$WORK/pyconda/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: py-conda-image";
 else FAIL=$((FAIL+1)); echo "FAIL: py-conda-image"; fi; }
 _slow "py-conda-image" "$_ts"
@@ -2064,8 +2064,8 @@ mk rubybun; printf "source 'https://rubygems.org'\ngem 'rack'\n" > "$WORK/rubybu
           mkdir -p "$WORK/rubybun/vendor/cache" && printf 'x' > "$WORK/rubybun/vendor/cache/rack-3.0.0.gem"
 check "ruby-bundledwith" "$WORK/rubybun" "bundler -v 2.4"
 if want "ruby-vendor-local" "ruby-bundledwith"; then _ts=$SECONDS
-_need "$WORK/rubybun/Dockerfile-1" "ruby-vendor-local" && {
-if grep -q "bundle install --local" "$WORK/rubybun/Dockerfile-1" 2>/dev/null; then
+_need "$WORK/rubybun/Dockerfile" "ruby-vendor-local" && {
+if grep -q "bundle install --local" "$WORK/rubybun/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: ruby-vendor-local";
 else FAIL=$((FAIL+1)); echo "FAIL: ruby-vendor-local"; fi; }
 _slow "ruby-vendor-local" "$_ts"
@@ -2082,7 +2082,7 @@ mk gotgz; printf 'module example.com/tgz\n\ngo 1.22\n' > "$WORK/gotgz/go.mod"
 mkdir -p "$WORK/gotgz/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/tgz.git\n' > "$WORK/gotgz/.git/config"
 ( cd "$WORK/gotgz" && </dev/null bash "$SCRIPT" > out.log 2>&1 )
-if grep -q 'tar.gz' "$WORK/gotgz/Dockerfile-2" 2>/dev/null; then
+if grep -q 'tar.gz' "$WORK/gotgz/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: go-d2-targz";
 else FAIL=$((FAIL+1)); echo "FAIL: go-d2-targz"; fi
 _slow "go-d2-targz" "$_ts"
@@ -2093,7 +2093,7 @@ mk rusttgz; printf '[package]\nname = "rtgz"\nversion = "0.1.0"\n' > "$WORK/rust
 mkdir -p "$WORK/rusttgz/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/rtgz.git\n' > "$WORK/rusttgz/.git/config"
 ( cd "$WORK/rusttgz" && </dev/null bash "$SCRIPT" > out.log 2>&1 )
-if grep -q 'tar.gz' "$WORK/rusttgz/Dockerfile-2" 2>/dev/null; then
+if grep -q 'tar.gz' "$WORK/rusttgz/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: rust-d2-targz";
 else FAIL=$((FAIL+1)); echo "FAIL: rust-d2-targz"; fi
 _slow "rust-d2-targz" "$_ts"
@@ -2103,16 +2103,16 @@ fi
 # (Reuses rusttgz/gotgz D2 outputs - no new generation needed.)
 if want "rust-d2-wget" "rust-d2-targz" || want "go-d2-wget" "go-d2-targz"; then _ts=$SECONDS
 if want "rust-d2-wget" "rust-d2-targz"; then _ts=$SECONDS
-_need "$WORK/rusttgz/Dockerfile-2" "rust-d2-targz" && {
-if grep -q "apk add --no-cache ca-certificates coreutils curl tzdata wget" "$WORK/rusttgz/Dockerfile-2" 2>/dev/null; then
+_need "$WORK/rusttgz/Dockerfile.release" "rust-d2-targz" && {
+if grep -q "apk add --no-cache ca-certificates coreutils curl tzdata wget" "$WORK/rusttgz/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: rust-d2-wget";
 else FAIL=$((FAIL+1)); echo "FAIL: rust-d2-wget"; fi; }
 _slow "rust-d2-wget" "$_ts"
 else _skip "rust-d2-wget"
 fi
 if want "go-d2-wget" "go-d2-targz"; then _ts=$SECONDS
-_need "$WORK/gotgz/Dockerfile-2" "go-d2-targz" && {
-if grep -q "apk add --no-cache ca-certificates wget" "$WORK/gotgz/Dockerfile-2" 2>/dev/null; then
+_need "$WORK/gotgz/Dockerfile.release" "go-d2-targz" && {
+if grep -q "apk add --no-cache ca-certificates wget" "$WORK/gotgz/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: go-d2-wget";
 else FAIL=$((FAIL+1)); echo "FAIL: go-d2-wget"; fi; }
 _slow "go-d2-wget" "$_ts"
@@ -2127,8 +2127,8 @@ mk spaskip; printf '{"name":"sa","scripts":{"build":"vite build"},"devDependenci
 mkdir -p "$WORK/spaskip/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/spa.git\n' > "$WORK/spaskip/.git/config"
 ( cd "$WORK/spaskip" && </dev/null bash "$SCRIPT" > out.log 2>&1 )
-if [ ! -f "$WORK/spaskip/Dockerfile-2" ] \
-  && grep -q "No Dockerfile-2 for" "$WORK/spaskip/out.log" 2>/dev/null; then
+if [ ! -f "$WORK/spaskip/Dockerfile.release" ] \
+  && grep -q "No Dockerfile.release for" "$WORK/spaskip/out.log" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: spa-d2-skip";
 else FAIL=$((FAIL+1)); echo "FAIL: spa-d2-skip"; fi
 _slow "spa-d2-skip" "$_ts"
@@ -2140,7 +2140,7 @@ mk rubyd2p; printf "source 'https://rubygems.org'\ngem \"rack\"\n" > "$WORK/ruby
 mkdir -p "$WORK/rubyd2p/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/rb.git\n' > "$WORK/rubyd2p/.git/config"
 ( cd "$WORK/rubyd2p" && PORT=3001 </dev/null bash "$SCRIPT" > out.log 2>&1 )
-if grep -q '"rackup", "-p", "3001"' "$WORK/rubyd2p/Dockerfile-2" 2>/dev/null; then
+if grep -q '"rackup", "-p", "3001"' "$WORK/rubyd2p/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: ruby-d2-port";
 else FAIL=$((FAIL+1)); echo "FAIL: ruby-d2-port"; fi
 _slow "ruby-d2-port" "$_ts"
@@ -2170,7 +2170,7 @@ _slow "check-drift" "$_ts"
 else _skip "check-drift"
 fi
 if want "labels-present"; then _ts=$SECONDS
-if grep -q "org.opencontainers.image.revision" "$WORK/checkok/Dockerfile-1" 2>/dev/null; then
+if grep -q "org.opencontainers.image.revision" "$WORK/checkok/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: labels-present";
 else FAIL=$((FAIL+1)); echo "FAIL: labels-present"; fi
 _slow "labels-present" "$_ts"
@@ -2240,7 +2240,7 @@ mk cstgz; printf '<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><AssemblyN
 mkdir -p "$WORK/cstgz/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/w.git\n' > "$WORK/cstgz/.git/config"
 ( cd "$WORK/cstgz" && </dev/null bash "$SCRIPT" > out.log 2>&1 )
-if grep -q 'tar.gz' "$WORK/cstgz/Dockerfile-2" 2>/dev/null; then
+if grep -q 'tar.gz' "$WORK/cstgz/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: csharp-d2-targz";
 else FAIL=$((FAIL+1)); echo "FAIL: csharp-d2-targz"; fi
 _slow "csharp-d2-targz" "$_ts"
@@ -2251,7 +2251,7 @@ mk swtgz; printf '// swift-tools-version:5.9\nimport PackageDescription\nlet pac
 mkdir -p "$WORK/swtgz/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/sw.git\n' > "$WORK/swtgz/.git/config"
 ( cd "$WORK/swtgz" && </dev/null bash "$SCRIPT" > out.log 2>&1 )
-if grep -q 'tar.gz' "$WORK/swtgz/Dockerfile-2" 2>/dev/null; then
+if grep -q 'tar.gz' "$WORK/swtgz/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: swift-d2-targz";
 else FAIL=$((FAIL+1)); echo "FAIL: swift-d2-targz"; fi
 _slow "swift-d2-targz" "$_ts"
@@ -2262,7 +2262,7 @@ mk hstgz; printf 'cabal-version: 3.0\nname: myapp\nexecutable myapp\n main-is: M
 mkdir -p "$WORK/hstgz/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/hs.git\n' > "$WORK/hstgz/.git/config"
 ( cd "$WORK/hstgz" && </dev/null bash "$SCRIPT" > out.log 2>&1 )
-if grep -q 'tar.gz' "$WORK/hstgz/Dockerfile-2" 2>/dev/null; then
+if grep -q 'tar.gz' "$WORK/hstgz/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: haskell-d2-targz";
 else FAIL=$((FAIL+1)); echo "FAIL: haskell-d2-targz"; fi
 _slow "haskell-d2-targz" "$_ts"
@@ -2274,8 +2274,8 @@ mk phpdauth; printf '{"require":{"slim/slim":"^4.0"}}\n' > "$WORK/phpdauth/compo
 mkdir -p "$WORK/phpdauth/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/slim.git\n' > "$WORK/phpdauth/.git/config"
 ( cd "$WORK/phpdauth" && </dev/null bash "$SCRIPT" > out.log 2>&1 )
-if grep -q 'id=composer' "$WORK/phpdauth/Dockerfile-2" 2>/dev/null \
-  && grep -q 'id=composer' "$WORK/phpdauth/Dockerfile-1" 2>/dev/null; then
+if grep -q 'id=composer' "$WORK/phpdauth/Dockerfile.release" 2>/dev/null \
+  && grep -q 'id=composer' "$WORK/phpdauth/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: php-d2-auth";
 else FAIL=$((FAIL+1)); echo "FAIL: php-d2-auth"; fi
 _slow "php-d2-auth" "$_ts"
@@ -2288,8 +2288,8 @@ mk rubyd2b; printf "source 'https://rubygems.org'\ngem 'rack'\n" > "$WORK/rubyd2
 mkdir -p "$WORK/rubyd2b/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/rb.git\n' > "$WORK/rubyd2b/.git/config"
 ( cd "$WORK/rubyd2b" && </dev/null bash "$SCRIPT" > out.log 2>&1 )
-if grep -q 'id=bundle' "$WORK/rubyd2b/Dockerfile-2" 2>/dev/null \
-  && grep -q 'id=bundle' "$WORK/rubyd2b/Dockerfile-1" 2>/dev/null; then
+if grep -q 'id=bundle' "$WORK/rubyd2b/Dockerfile.release" 2>/dev/null \
+  && grep -q 'id=bundle' "$WORK/rubyd2b/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: ruby-d2-bundle";
 else FAIL=$((FAIL+1)); echo "FAIL: ruby-d2-bundle"; fi
 _slow "ruby-d2-bundle" "$_ts"
@@ -2304,10 +2304,10 @@ mk vuespa; printf '{"name":"sa","scripts":{"build":"vue-cli-service build"},"dep
           mkdir -p "$WORK/vuespa/src"
           printf 'console.log(process.env.VUE_APP_API)\n' > "$WORK/vuespa/src/main.js"
 ( cd "$WORK/vuespa" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "FROM nginx" "$WORK/vuespa/Dockerfile-1" 2>/dev/null \
-  && grep -q "ARG VUE_APP_API" "$WORK/vuespa/Dockerfile-1" 2>/dev/null \
-  && grep -q "/app/dist" "$WORK/vuespa/Dockerfile-1" 2>/dev/null \
-  && ! grep -q "node_modules ./node_modules" "$WORK/vuespa/Dockerfile-1" 2>/dev/null; then
+if grep -q "FROM nginx" "$WORK/vuespa/Dockerfile" 2>/dev/null \
+  && grep -q "ARG VUE_APP_API" "$WORK/vuespa/Dockerfile" 2>/dev/null \
+  && grep -q "/app/dist" "$WORK/vuespa/Dockerfile" 2>/dev/null \
+  && ! grep -q "node_modules ./node_modules" "$WORK/vuespa/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: vue-spa-nginx";
 else FAIL=$((FAIL+1)); echo "FAIL: vue-spa-nginx"; fi
 _slow "vue-spa-nginx" "$_ts"
@@ -2321,8 +2321,8 @@ mk vitespa; printf '{"name":"va","scripts":{"build":"vite build"},"devDependenci
 ( cd "$WORK/vitespa" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
 if want "vite-spa-build"; then _ts=$SECONDS
 if grep -q "vite-spa" "$WORK/vitespa/out.log" 2>/dev/null \
-  && grep -q "ARG VITE_X" "$WORK/vitespa/Dockerfile-1" 2>/dev/null \
-  && grep -q "npm run build" "$WORK/vitespa/Dockerfile-1" 2>/dev/null; then
+  && grep -q "ARG VITE_X" "$WORK/vitespa/Dockerfile" 2>/dev/null \
+  && grep -q "npm run build" "$WORK/vitespa/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: vite-spa-build";
 else FAIL=$((FAIL+1)); echo "FAIL: vite-spa-build"; fi
 _slow "vite-spa-build" "$_ts"
@@ -2330,7 +2330,7 @@ else _skip "vite-spa-build"
 fi
 # Privileged port keeps root master (plus WARN) - shares the vitespa run.
 if want "spa-root-stays-root"; then _ts=$SECONDS
-if ! grep -q "^USER " "$WORK/vitespa/Dockerfile-1" 2>/dev/null \
+if ! grep -q "^USER " "$WORK/vitespa/Dockerfile" 2>/dev/null \
   && grep -q "needs root" "$WORK/vitespa/out.log" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: spa-root-stays-root";
 else FAIL=$((FAIL+1)); echo "FAIL: spa-root-stays-root"; fi
@@ -2352,9 +2352,9 @@ mk vuepub; printf '{"name":"vp","scripts":{"build":"vue-cli-service build"},"dep
 ( cd "$WORK/vuepub" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
 if want "vue-spa-public"; then _ts=$SECONDS
 if grep -q "vue-spa" "$WORK/vuepub/out.log" 2>/dev/null \
-  && grep -q "FROM nginx" "$WORK/vuepub/Dockerfile-1" 2>/dev/null \
-  && ! grep -q "node_modules ./node_modules" "$WORK/vuepub/Dockerfile-1" 2>/dev/null \
-  && ! grep -q "envsubst" "$WORK/vuepub/Dockerfile-1" 2>/dev/null; then
+  && grep -q "FROM nginx" "$WORK/vuepub/Dockerfile" 2>/dev/null \
+  && ! grep -q "node_modules ./node_modules" "$WORK/vuepub/Dockerfile" 2>/dev/null \
+  && ! grep -q "envsubst" "$WORK/vuepub/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: vue-spa-public";
 else FAIL=$((FAIL+1)); echo "FAIL: vue-spa-public"; fi
 _slow "vue-spa-public" "$_ts"
@@ -2363,7 +2363,7 @@ fi
 # Static runtime serves baked files: ARG/ENV may live in the builder, but
 # NOTHING may leak past the nginx FROM line (the store-admin complaint).
 if want "spa-no-runtime-env"; then _ts=$SECONDS
-if awk '/^FROM nginx/{f=1} f && /^(ARG|ENV) /{bad=1} END{exit bad}' "$WORK/vuepub/Dockerfile-1" 2>/dev/null; then
+if awk '/^FROM nginx/{f=1} f && /^(ARG|ENV) /{bad=1} END{exit bad}' "$WORK/vuepub/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: spa-no-runtime-env";
 else FAIL=$((FAIL+1)); echo "FAIL: spa-no-runtime-env"; fi
 _slow "spa-no-runtime-env" "$_ts"
@@ -2372,8 +2372,8 @@ fi
 # Health door comes from nginx.conf location (not /), non-root master on
 # unprivileged ports (proven live against the real store-admin conf).
 if want "spa-health-user"; then _ts=$SECONDS
-if grep -q "localhost:8081/health" "$WORK/vuepub/Dockerfile-1" 2>/dev/null \
-  && grep -q "^USER nginx$" "$WORK/vuepub/Dockerfile-1" 2>/dev/null; then
+if grep -q "localhost:8081/health" "$WORK/vuepub/Dockerfile" 2>/dev/null \
+  && grep -q "^USER nginx$" "$WORK/vuepub/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: spa-health-user";
 else FAIL=$((FAIL+1)); echo "FAIL: spa-health-user"; fi
 _slow "spa-health-user" "$_ts"
@@ -2391,10 +2391,10 @@ mk ngsubst; printf '{"name":"ns","scripts":{"build":"vite build"},"devDependenci
           printf 'console.log(1)\n' > "$WORK/ngsubst/main.js"
           printf 'server {\n    listen 8081;\n    location = /health {\n        return 200 %s;\n    }\n}\n' '${APP_VERSION}' > "$WORK/ngsubst/nginx.conf"
 ( cd "$WORK/ngsubst" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "envsubst" "$WORK/ngsubst/Dockerfile-1" 2>/dev/null \
-  && grep -q "nginx.conf.template" "$WORK/ngsubst/Dockerfile-1" 2>/dev/null \
-  && grep -q "gettext" "$WORK/ngsubst/Dockerfile-1" 2>/dev/null \
-  && grep -q "^ARG APP_VERSION$" "$WORK/ngsubst/Dockerfile-1" 2>/dev/null; then
+if grep -q "envsubst" "$WORK/ngsubst/Dockerfile" 2>/dev/null \
+  && grep -q "nginx.conf.template" "$WORK/ngsubst/Dockerfile" 2>/dev/null \
+  && grep -q "gettext" "$WORK/ngsubst/Dockerfile" 2>/dev/null \
+  && grep -q "^ARG APP_VERSION$" "$WORK/ngsubst/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: nginx-subst";
 else FAIL=$((FAIL+1)); echo "FAIL: nginx-subst"; fi
 _slow "nginx-subst" "$_ts"
@@ -2407,8 +2407,8 @@ mk spaprefix; printf '{"name":"sp","scripts":{"build":"vite build"},"devDependen
           printf 'console.log(1)\n' > "$WORK/spaprefix/main.js"
           printf 'server {\n    listen 8081;\n    location /health {\n        return 200 ok;\n    }\n    location /order {\n        proxy_pass http://backend:3000/;\n    }\n}\n' > "$WORK/spaprefix/nginx.conf"
 ( cd "$WORK/spaprefix" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "localhost:8081/health" "$WORK/spaprefix/Dockerfile-1" 2>/dev/null \
-  && ! grep -q "localhost:8081/order" "$WORK/spaprefix/Dockerfile-1" 2>/dev/null; then
+if grep -q "localhost:8081/health" "$WORK/spaprefix/Dockerfile" 2>/dev/null \
+  && ! grep -q "localhost:8081/order" "$WORK/spaprefix/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: spa-health-prefix";
 else FAIL=$((FAIL+1)); echo "FAIL: spa-health-prefix"; fi
 _slow "spa-health-prefix" "$_ts"
@@ -2419,7 +2419,7 @@ mk spafallback; printf '{"name":"both","scripts":{"start":"node server.js","buil
           printf '<div id="app"></div>\n' > "$WORK/spafallback/index.html"
           printf 'const e = require("express")\nconst a = e()\na.listen(3000)\n' > "$WORK/spafallback/server.js"
 ( cd "$WORK/spafallback" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "node_modules ./node_modules" "$WORK/spafallback/Dockerfile-1" 2>/dev/null \
+if grep -q "node_modules ./node_modules" "$WORK/spafallback/Dockerfile" 2>/dev/null \
   && grep -q "keeping the Node server template" "$WORK/spafallback/out.log" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: spa-server-fallback";
 else FAIL=$((FAIL+1)); echo "FAIL: spa-server-fallback"; fi
@@ -2430,9 +2430,9 @@ if want "node-env-names"; then _ts=$SECONDS
 mk nodeenv; printf '{"name":"e"}\n' > "$WORK/nodeenv/package.json"
           printf 'console.log(process.env.APP_MODE, process.env["DB_HOST"], process.env.PATH)\n' > "$WORK/nodeenv/index.js"
 ( cd "$WORK/nodeenv" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "^ARG APP_MODE" "$WORK/nodeenv/Dockerfile-1" 2>/dev/null \
-  && grep -q "^ARG DB_HOST" "$WORK/nodeenv/Dockerfile-1" 2>/dev/null \
-  && ! grep -q "^ARG PATH" "$WORK/nodeenv/Dockerfile-1" 2>/dev/null; then
+if grep -q "^ARG APP_MODE" "$WORK/nodeenv/Dockerfile" 2>/dev/null \
+  && grep -q "^ARG DB_HOST" "$WORK/nodeenv/Dockerfile" 2>/dev/null \
+  && ! grep -q "^ARG PATH" "$WORK/nodeenv/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: node-env-names";
 else FAIL=$((FAIL+1)); echo "FAIL: node-env-names"; fi
 _slow "node-env-names" "$_ts"
@@ -2442,8 +2442,8 @@ if want "python-env-secret"; then _ts=$SECONDS
 mk pyenvsec; printf 'fastapi==0.110\n' > "$WORK/pyenvsec/requirements.txt"
           printf 'import os\nprint(os.getenv("AWS_SECRET_KEY"), os.environ["APP_MODE"])\n' > "$WORK/pyenvsec/main.py"
 ( cd "$WORK/pyenvsec" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "^# ARG AWS_SECRET_KEY" "$WORK/pyenvsec/Dockerfile-1" 2>/dev/null \
-  && grep -q "^ARG APP_MODE" "$WORK/pyenvsec/Dockerfile-1" 2>/dev/null \
+if grep -q "^# ARG AWS_SECRET_KEY" "$WORK/pyenvsec/Dockerfile" 2>/dev/null \
+  && grep -q "^ARG APP_MODE" "$WORK/pyenvsec/Dockerfile" 2>/dev/null \
   && grep -q "Secret-like" "$WORK/pyenvsec/out.log" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: python-env-secret";
 else FAIL=$((FAIL+1)); echo "FAIL: python-env-secret"; fi
@@ -2455,7 +2455,7 @@ mk goenvcap; printf 'module e\n\ngo 1.22\n' > "$WORK/goenvcap/go.mod"
           { for i in 1 2 3 4 5 6 7 8 9 10 11 12; do printf 'var _ = os.Getenv("V%02d")\n' "$i"; done; printf 'package main\nfunc main() {}\n'; } > "$WORK/goenvcap/main.go"
 ( cd "$WORK/goenvcap" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
 if grep -q "keeping first 10" "$WORK/goenvcap/out.log" 2>/dev/null \
-  && grep -q "^ARG V01" "$WORK/goenvcap/Dockerfile-1" 2>/dev/null; then
+  && grep -q "^ARG V01" "$WORK/goenvcap/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: go-env-cap";
 else FAIL=$((FAIL+1)); echo "FAIL: go-env-cap"; fi
 _slow "go-env-cap" "$_ts"
@@ -2502,8 +2502,8 @@ mk condareq; printf 'name: myenv\ndependencies:\n  - python=3.12\n' > "$WORK/con
           printf 'from fastapi import FastAPI\napp = FastAPI()\n' > "$WORK/condareq/main.py"
 check "conda-req-combo" "$WORK/condareq" "conda env create"
 if want "conda-req-pip" "conda-req-combo"; then _ts=$SECONDS
-_need "$WORK/condareq/Dockerfile-1" "conda-req-pip" && {
-if grep -q "pip install --no-cache-dir -r requirements.txt" "$WORK/condareq/Dockerfile-1" 2>/dev/null; then
+_need "$WORK/condareq/Dockerfile" "conda-req-pip" && {
+if grep -q "pip install --no-cache-dir -r requirements.txt" "$WORK/condareq/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: conda-req-pip";
 else FAIL=$((FAIL+1)); echo "FAIL: conda-req-pip"; fi; }
 _slow "conda-req-pip" "$_ts"
@@ -2560,7 +2560,7 @@ if want "swift-runtime-env"; then _ts=$SECONDS
 mk swenv; printf '// swift-tools-version:5.9\nimport PackageDescription\nlet package = Package(name: "E", targets: [.executableTarget(name: "E")])\n' > "$WORK/swenv/Package.swift"
           printf 'import Foundation\nprint(ProcessInfo.processInfo.environment["SWIFT_ENV"] ?? "")\n' > "$WORK/swenv/main.swift"
 ( cd "$WORK/swenv" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if awk '/^FROM /{n++} n==2 && /^ARG SWIFT_ENV$/{ok=1} END{exit !ok}' "$WORK/swenv/Dockerfile-1" 2>/dev/null; then
+if awk '/^FROM /{n++} n==2 && /^ARG SWIFT_ENV$/{ok=1} END{exit !ok}' "$WORK/swenv/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: swift-runtime-env";
 else FAIL=$((FAIL+1)); echo "FAIL: swift-runtime-env"; fi
 _slow "swift-runtime-env" "$_ts"
@@ -2570,8 +2570,8 @@ if want "csharp-runtime-env"; then _ts=$SECONDS
 mk csenv; printf '<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><AssemblyName>W</AssemblyName></PropertyGroup></Project>\n' > "$WORK/csenv/W.csproj"
           printf 'var x = System.Environment.GetEnvironmentVariable("DOTNET_ENV");\n' > "$WORK/csenv/Program.cs"
 ( cd "$WORK/csenv" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if awk '/aspnet/{f=1} f && /^ARG DOTNET_ENV$/{ok=1} END{exit !ok}' "$WORK/csenv/Dockerfile-1" 2>/dev/null \
-  && grep -q '^ENV ASPNETCORE_URLS=http://+:5000$' "$WORK/csenv/Dockerfile-1" 2>/dev/null; then
+if awk '/aspnet/{f=1} f && /^ARG DOTNET_ENV$/{ok=1} END{exit !ok}' "$WORK/csenv/Dockerfile" 2>/dev/null \
+  && grep -q '^ENV ASPNETCORE_URLS=http://+:5000$' "$WORK/csenv/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: csharp-runtime-env";
 else FAIL=$((FAIL+1)); echo "FAIL: csharp-runtime-env"; fi
 _slow "csharp-runtime-env" "$_ts"
@@ -2582,7 +2582,7 @@ mk sigconf; printf 'module s\ngo 1.22\n' > "$WORK/sigconf/go.mod"
           printf 'package main\nfunc main(){}\n' > "$WORK/sigconf/main.go"
           printf 'PORT=3000\nSTOPSIGNAL=SIGQUIT\n' > "$WORK/sigconf/dockerfile.conf"
 ( cd "$WORK/sigconf" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q "^STOPSIGNAL SIGQUIT$" "$WORK/sigconf/Dockerfile-1" 2>/dev/null; then
+if grep -q "^STOPSIGNAL SIGQUIT$" "$WORK/sigconf/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: stopsignal-conf";
 else FAIL=$((FAIL+1)); echo "FAIL: stopsignal-conf"; fi
 _slow "stopsignal-conf" "$_ts"
@@ -2595,7 +2595,7 @@ mk sigbad; printf 'module s\ngo 1.22\n' > "$WORK/sigbad/go.mod"
 # bug-051: assert the SPECIFIC error, not just any nonzero rc (any crash
 # used to pass this test vacuously).
 if [ "$_rc" != "0" ] && grep -q "ERROR: bad STOPSIGNAL" "$WORK/sigbad/out.log" 2>/dev/null \
-  && ! grep -q "^STOPSIGNAL" "$WORK/sigbad/Dockerfile-1" 2>/dev/null; then
+  && ! grep -q "^STOPSIGNAL" "$WORK/sigbad/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: stopsignal-bad";
 else FAIL=$((FAIL+1)); echo "FAIL: stopsignal-bad"; fi
 _slow "stopsignal-bad" "$_ts"
@@ -2605,7 +2605,7 @@ if want "directives-accept"; then _ts=$SECONDS
 mk diracc; printf 'module d\ngo 1.22\n' > "$WORK/diracc/go.mod"
           printf 'package main\nfunc main(){}\n' > "$WORK/diracc/main.go"
 ( cd "$WORK/diracc" && EXTRA_DIRECTIVES='SHELL ["/bin/bash", "-c"]' </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q 'SHELL \["/bin/bash", "-c"\]' "$WORK/diracc/Dockerfile-1" 2>/dev/null; then
+if grep -q 'SHELL \["/bin/bash", "-c"\]' "$WORK/diracc/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: directives-accept";
 else FAIL=$((FAIL+1)); echo "FAIL: directives-accept"; fi
 _slow "directives-accept" "$_ts"
@@ -2617,7 +2617,7 @@ mk dirrej; printf 'module d\ngo 1.22\n' > "$WORK/dirrej/go.mod"
 ( cd "$WORK/dirrej" && EXTRA_DIRECTIVES='FROM evil' </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 ); _rc=$?
 # bug-051: require the SPECIFIC rejection message too - bare rc!=0 passed on
 # any crash (vacuous).
-if [ "$_rc" != "0" ] && [ ! -f "$WORK/dirrej/Dockerfile-1" ] \
+if [ "$_rc" != "0" ] && [ ! -f "$WORK/dirrej/Dockerfile" ] \
   && grep -q "ERROR: EXTRA_DIRECTIVES" "$WORK/dirrej/out.log" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: directives-reject";
 else FAIL=$((FAIL+1)); echo "FAIL: directives-reject"; fi
@@ -2633,8 +2633,8 @@ mk spabn; printf '{"name":"s","scripts":{"build":"vite build"},"devDependencies"
           printf 'console.log(1)\n' > "$WORK/spabn/main.js"
 ( cd "$WORK/spabn" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
 # SPA runtime is nginx (not node): total must be 0, and builder must have none.
-if awk '/^FROM node/{b=1} /^FROM nginx/{b=0} b && /ENV NODE_ENV=production/{bad=1} END{exit bad}' "$WORK/spabn/Dockerfile-1" 2>/dev/null \
-  && [ "$(grep -c 'ENV NODE_ENV=production' "$WORK/spabn/Dockerfile-1" 2>/dev/null)" = "0" ]; then
+if awk '/^FROM node/{b=1} /^FROM nginx/{b=0} b && /ENV NODE_ENV=production/{bad=1} END{exit bad}' "$WORK/spabn/Dockerfile" 2>/dev/null \
+  && [ "$(grep -c 'ENV NODE_ENV=production' "$WORK/spabn/Dockerfile" 2>/dev/null)" = "0" ]; then
     PASS=$((PASS+1)); echo "PASS: spa-builder-no-node-env";
 else FAIL=$((FAIL+1)); echo "FAIL: spa-builder-no-node-env"; fi
 _slow "spa-builder-no-node-env" "$_ts"
@@ -2662,7 +2662,7 @@ mkdir -p "$WORK/igncy/.git"
 printf '[remote "origin"]\n\turl = https://github.com/acme/igncy.git\n' > "$WORK/igncy/.git/config"
 ( cd "$WORK/igncy" && </dev/null bash "$SCRIPT" > out.log 2>&1 )
 if grep -qE '^compose\.ya?ml$' "$WORK/igncy/.dockerignore" 2>/dev/null \
-  && grep -qE '^compose\.ya?ml$' "$WORK/igncy/.dockerignore-2" 2>/dev/null; then
+  && grep -qE '^compose\.ya?ml$' "$WORK/igncy/Dockerfile.release.dockerignore" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: ignore-compose-yaml";
 else FAIL=$((FAIL+1)); echo "FAIL: ignore-compose-yaml"; fi
 _slow "ignore-compose-yaml" "$_ts"
@@ -2796,10 +2796,10 @@ mk phpruntime; printf '{"require":{"slim/slim":"^4.0"}}\n' > "$WORK/phpruntime/c
              mkdir -p "$WORK/phpruntime/public"
              printf '<?php echo "ok";\n' > "$WORK/phpruntime/public/index.php"
 ( cd "$WORK/phpruntime" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q '^USER app$' "$WORK/phpruntime/Dockerfile-1" 2>/dev/null \
-  && grep -q 'supervisord' "$WORK/phpruntime/Dockerfile-1" 2>/dev/null \
-  && ! grep -q 'php -S' "$WORK/phpruntime/Dockerfile-1" 2>/dev/null \
-  && ! grep -q 'artisan.*serve' "$WORK/phpruntime/Dockerfile-1" 2>/dev/null; then
+if grep -q '^USER app$' "$WORK/phpruntime/Dockerfile" 2>/dev/null \
+  && grep -q 'supervisord' "$WORK/phpruntime/Dockerfile" 2>/dev/null \
+  && ! grep -q 'php -S' "$WORK/phpruntime/Dockerfile" 2>/dev/null \
+  && ! grep -q 'artisan.*serve' "$WORK/phpruntime/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: php-nonroot";
 else FAIL=$((FAIL+1)); echo "FAIL: php-nonroot"; fi
 _slow "php-nonroot" "$_ts"
@@ -2812,10 +2812,10 @@ mk rubyc; printf "source 'https://rubygems.org'\ngem 'rack'\n" > "$WORK/rubyc/Ge
          printf 'x' > "$WORK/rubyc/vendor/cache/rack-3.0.0.gem"
          printf '[remote "origin"]\n\turl = https://github.com/acme/rubyc.git\n' > "$WORK/rubyc/.git/config"
 ( cd "$WORK/rubyc" && </dev/null bash "$SCRIPT" --fast > out.log 2>&1 )
-if grep -q '^!vendor/cache/$' "$WORK/rubyc/.dockerignore-1" 2>/dev/null \
-  && grep -q '^!vendor/cache/$' "$WORK/rubyc/.dockerignore-2" 2>/dev/null \
-  && grep -q 'bundle install --local' "$WORK/rubyc/Dockerfile-2" 2>/dev/null \
-  && grep -q 'bundler -v 2.4.22' "$WORK/rubyc/Dockerfile-2" 2>/dev/null; then
+if grep -q '^!vendor/cache/$' "$WORK/rubyc/.dockerignore" 2>/dev/null \
+  && grep -q '^!vendor/cache/$' "$WORK/rubyc/Dockerfile.release.dockerignore" 2>/dev/null \
+  && grep -q 'bundle install --local' "$WORK/rubyc/Dockerfile.release" 2>/dev/null \
+  && grep -q 'bundler -v 2.4.22' "$WORK/rubyc/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: ruby-offline-cache";
 else FAIL=$((FAIL+1)); echo "FAIL: ruby-offline-cache"; fi
 _slow "ruby-offline-cache" "$_ts"
@@ -2826,9 +2826,9 @@ mk pysrc; printf '[project]\nname = "demo"\nversion = "0.1.0"\n' > "$WORK/pysrc/
         mkdir -p "$WORK/pysrc/src/demo"
         printf 'from fastapi import FastAPI\napp = FastAPI()\n' > "$WORK/pysrc/src/demo/__main__.py"
 ( cd "$WORK/pysrc" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-_copy_line=$(grep -n '^COPY \. \.$' "$WORK/pysrc/Dockerfile-1" 2>/dev/null | cut -d: -f1)
-_install_line=$(grep -n '^RUN pip install .* \.$' "$WORK/pysrc/Dockerfile-1" 2>/dev/null | cut -d: -f1)
-if grep -q 'uvicorn", "src.demo.__main__:app"' "$WORK/pysrc/Dockerfile-1" 2>/dev/null \
+_copy_line=$(grep -n '^COPY \. \.$' "$WORK/pysrc/Dockerfile" 2>/dev/null | cut -d: -f1)
+_install_line=$(grep -n '^RUN pip install .* \.$' "$WORK/pysrc/Dockerfile" 2>/dev/null | cut -d: -f1)
+if grep -q 'uvicorn", "src.demo.__main__:app"' "$WORK/pysrc/Dockerfile" 2>/dev/null \
   && [ -n "$_copy_line" ] && [ -n "$_install_line" ] && [ "$_install_line" -gt "$_copy_line" ]; then
     PASS=$((PASS+1)); echo "PASS: python-src-pyproject";
 else FAIL=$((FAIL+1)); echo "FAIL: python-src-pyproject"; fi
@@ -2839,9 +2839,9 @@ if want "node-strict-lock"; then _ts=$SECONDS
 mk nodestrict; printf '{"name":"strict","packageManager":"pnpm@9.1.0"}\n' > "$WORK/nodestrict/package.json"
               printf 'lockfileVersion: 9.0\n' > "$WORK/nodestrict/pnpm-lock.yaml"
 ( cd "$WORK/nodestrict" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q 'npm i -g pnpm@9.1.0' "$WORK/nodestrict/Dockerfile-1" 2>/dev/null \
-  && grep -q 'pnpm i --frozen-lockfile' "$WORK/nodestrict/Dockerfile-1" 2>/dev/null \
-  && ! grep -q 'pnpm i --frozen-lockfile 2>/dev/null || pnpm i' "$WORK/nodestrict/Dockerfile-1" 2>/dev/null; then
+if grep -q 'npm i -g pnpm@9.1.0' "$WORK/nodestrict/Dockerfile" 2>/dev/null \
+  && grep -q 'pnpm i --frozen-lockfile' "$WORK/nodestrict/Dockerfile" 2>/dev/null \
+  && ! grep -q 'pnpm i --frozen-lockfile 2>/dev/null || pnpm i' "$WORK/nodestrict/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: node-strict-lock";
 else FAIL=$((FAIL+1)); echo "FAIL: node-strict-lock"; fi
 _slow "node-strict-lock" "$_ts"
@@ -2852,8 +2852,8 @@ mk spaspm; printf '{"name":"spa","packageManager":"pnpm@9.1.0","scripts":{"build
           printf '<div id="app"></div>\n' > "$WORK/spaspm/index.html"
           printf 'lockfileVersion: 9.0\n' > "$WORK/spaspm/pnpm-lock.yaml"
 ( cd "$WORK/spaspm" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q 'npm i -g pnpm@9.1.0' "$WORK/spaspm/Dockerfile-1" 2>/dev/null \
-  && grep -q 'pnpm i --frozen-lockfile' "$WORK/spaspm/Dockerfile-1" 2>/dev/null; then
+if grep -q 'npm i -g pnpm@9.1.0' "$WORK/spaspm/Dockerfile" 2>/dev/null \
+  && grep -q 'pnpm i --frozen-lockfile' "$WORK/spaspm/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: spa-pnpm-exact";
 else FAIL=$((FAIL+1)); echo "FAIL: spa-pnpm-exact"; fi
 _slow "spa-pnpm-exact" "$_ts"
@@ -2866,7 +2866,7 @@ _before_mode=$(stat -c '%a' "$WORK/genericrun/run.sh" 2>/dev/null || true)
 ( cd "$WORK/genericrun" && </dev/null bash "$SCRIPT" --no-dockerfile-2 --fast > out.log 2>&1 )
 _after_mode=$(stat -c '%a' "$WORK/genericrun/run.sh" 2>/dev/null || true)
 if [ "$_before_mode" = "$_after_mode" ] \
-  && grep -q 'RUN chmod +x "./run.sh"' "$WORK/genericrun/Dockerfile-1" 2>/dev/null; then
+  && grep -q 'RUN chmod +x "./run.sh"' "$WORK/genericrun/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: generic-exec";
 else FAIL=$((FAIL+1)); echo "FAIL: generic-exec"; fi
 _slow "generic-exec" "$_ts"
@@ -2877,7 +2877,7 @@ mk scalaj; printf 'name := "j"\n' > "$WORK/scalaj/build.sbt"
        printf '17\n' > "$WORK/scalaj/.java-version"
 ( cd "$WORK/scalaj" && </dev/null bash "$SCRIPT" --no-dockerfile-2 --fast > out.log 2>&1 ); _rc=$?
 if [ "$_rc" != "0" ] && grep -q 'ERROR: Scala project pins Java 17' "$WORK/scalaj/out.log" 2>/dev/null \
-  && [ ! -f "$WORK/scalaj/Dockerfile-1" ]; then
+  && [ ! -f "$WORK/scalaj/Dockerfile" ]; then
     PASS=$((PASS+1)); echo "PASS: scala-java-fail";
 else FAIL=$((FAIL+1)); echo "FAIL: scala-java-fail"; fi
 _slow "scala-java-fail" "$_ts"
@@ -2887,8 +2887,8 @@ if want "health-comment-url"; then _ts=$SECONDS
 mk healthbad; printf 'module m\ngo 1.22\n' > "$WORK/healthbad/go.mod"
           printf 'package main\n// GET /health\nconst endpoint = "https://example.test/health"\nfunc main(){}\n' > "$WORK/healthbad/main.go"
 ( cd "$WORK/healthbad" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 )
-if grep -q 'no HEALTHCHECK: client shape' "$WORK/healthbad/Dockerfile-1" 2>/dev/null \
-  && ! grep -q '^HEALTHCHECK ' "$WORK/healthbad/Dockerfile-1" 2>/dev/null; then
+if grep -q 'no HEALTHCHECK: client shape' "$WORK/healthbad/Dockerfile" 2>/dev/null \
+  && ! grep -q '^HEALTHCHECK ' "$WORK/healthbad/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: health-comment-url";
 else FAIL=$((FAIL+1)); echo "FAIL: health-comment-url"; fi
 _slow "health-comment-url" "$_ts"
@@ -2925,7 +2925,7 @@ cp "$WORK/drysafe/.dockerignore" "$WORK/drysafe/.dockerignore.before"
 ( cd "$WORK/drysafe" && </dev/null bash "$SCRIPT" --dry-run --fast > out.log 2>&1 )
 _after_mode=$(stat -c '%a' "$WORK/drysafe/gradlew" 2>/dev/null || true)
 if [ "$_before_mode" = "$_after_mode" ] && cmp -s "$WORK/drysafe/.dockerignore" "$WORK/drysafe/.dockerignore.before" \
-  && [ ! -f "$WORK/drysafe/.dockerignore.bak" ] && [ ! -f "$WORK/drysafe/Dockerfile-1" ]; then
+  && [ ! -f "$WORK/drysafe/.dockerignore.bak" ] && [ ! -f "$WORK/drysafe/Dockerfile" ]; then
     PASS=$((PASS+1)); echo "PASS: dryrun-side-effects";
 else FAIL=$((FAIL+1)); echo "FAIL: dryrun-side-effects"; fi
 _slow "dryrun-side-effects" "$_ts"
@@ -2937,9 +2937,9 @@ mk d2safe; printf 'module m\ngo 1.22\n' > "$WORK/d2safe/go.mod"
         mkdir -p "$WORK/d2safe/.git"
         printf '[remote "origin"]\n\turl = https://github.com/acme/d2safe.git\n' > "$WORK/d2safe/.git/config"
 ( cd "$WORK/d2safe" && </dev/null bash "$SCRIPT" --fast > out.log 2>&1 )
-if [ -f "$WORK/d2safe/Dockerfile-2" ] \
-  && ! grep -q 'apk upgrade' "$WORK/d2safe/Dockerfile-2" 2>/dev/null \
-  && ! grep -q 'chmod +x /build/.*|| true' "$WORK/d2safe/Dockerfile-2" 2>/dev/null; then
+if [ -f "$WORK/d2safe/Dockerfile.release" ] \
+  && ! grep -q 'apk upgrade' "$WORK/d2safe/Dockerfile.release" 2>/dev/null \
+  && ! grep -q 'chmod +x /build/.*|| true' "$WORK/d2safe/Dockerfile.release" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: d2-no-upgrade";
 else FAIL=$((FAIL+1)); echo "FAIL: d2-no-upgrade"; fi
 _slow "d2-no-upgrade" "$_ts"
@@ -2950,9 +2950,9 @@ mk phpport; printf '{"require":{"slim/slim":"^4.0"}}\n' > "$WORK/phpport/compose
            mkdir -p "$WORK/phpport/public"
            printf '<?php echo "ok";\n' > "$WORK/phpport/public/index.php"
 ( cd "$WORK/phpport" && PORT=8080 HEALTH=/ bash "$SCRIPT" --no-dockerfile-2 --fast > out.log 2>&1 )
-if grep -q 'listen 8080;' "$WORK/phpport/Dockerfile-1" 2>/dev/null \
-  && grep -q '^EXPOSE 8080$' "$WORK/phpport/Dockerfile-1" 2>/dev/null \
-  && ! grep -q 'listen 8000;' "$WORK/phpport/Dockerfile-1" 2>/dev/null; then
+if grep -q 'listen 8080;' "$WORK/phpport/Dockerfile" 2>/dev/null \
+  && grep -q '^EXPOSE 8080$' "$WORK/phpport/Dockerfile" 2>/dev/null \
+  && ! grep -q 'listen 8000;' "$WORK/phpport/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: php-port-override";
 else FAIL=$((FAIL+1)); echo "FAIL: php-port-override"; fi
 _slow "php-port-override" "$_ts"
@@ -2962,9 +2962,9 @@ if want "csharp-port-override"; then _ts=$SECONDS
 mk csport; printf '<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><AssemblyName>W</AssemblyName></PropertyGroup></Project>\n' > "$WORK/csport/W.csproj"
          printf 'var builder = WebApplication.CreateBuilder(args);\nvar app = builder.Build();\napp.MapGet("/", () => "ok");\napp.Run();\n' > "$WORK/csport/Program.cs"
 ( cd "$WORK/csport" && PORT=5055 HEALTH=/health bash "$SCRIPT" --no-dockerfile-2 --fast > out.log 2>&1 )
-if grep -q '^ENV ASPNETCORE_URLS=http://+:5055$' "$WORK/csport/Dockerfile-1" 2>/dev/null \
-  && grep -q '^EXPOSE 5055$' "$WORK/csport/Dockerfile-1" 2>/dev/null \
-  && grep -q 'if ! getent group app' "$WORK/csport/Dockerfile-1" 2>/dev/null; then
+if grep -q '^ENV ASPNETCORE_URLS=http://+:5055$' "$WORK/csport/Dockerfile" 2>/dev/null \
+  && grep -q '^EXPOSE 5055$' "$WORK/csport/Dockerfile" 2>/dev/null \
+  && grep -q 'if ! getent group app' "$WORK/csport/Dockerfile" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS: csharp-port-override";
 else FAIL=$((FAIL+1)); echo "FAIL: csharp-port-override"; fi
 _slow "csharp-port-override" "$_ts"
@@ -2996,11 +2996,11 @@ if [ "${E2E:-0}" = "1" ] && { [ -z "$WORKER" ] || [ "$WORKER" = "0" ]; } && want
             ( cd "$WORK/$_e" && </dev/null bash "$SCRIPT" --no-dockerfile-2 > out.log 2>&1 ) || true
         done
         _e2e_ok=1
-        docker build -t e2e-go-test -f "$WORK/e2ego/Dockerfile-1" "$WORK/e2ego" >/dev/null 2>&1 || _e2e_ok=0
-        docker build -t e2e-gen-test -f "$WORK/e2egen/Dockerfile-1" "$WORK/e2egen" >/dev/null 2>&1 || _e2e_ok=0
-        docker build -t e2e-py-test -f "$WORK/e2epy/Dockerfile-1" "$WORK/e2epy" >/dev/null 2>&1 || _e2e_ok=0
-        docker build -t e2e-conda-test -f "$WORK/e2econda/Dockerfile-1" "$WORK/e2econda" >/dev/null 2>&1 || _e2e_ok=0
-        docker build -t e2e-deno-test -f "$WORK/e2edeno/Dockerfile-1" "$WORK/e2edeno" >/dev/null 2>&1 || _e2e_ok=0
+        docker build -t e2e-go-test -f "$WORK/e2ego/Dockerfile" "$WORK/e2ego" >/dev/null 2>&1 || _e2e_ok=0
+        docker build -t e2e-gen-test -f "$WORK/e2egen/Dockerfile" "$WORK/e2egen" >/dev/null 2>&1 || _e2e_ok=0
+        docker build -t e2e-py-test -f "$WORK/e2epy/Dockerfile" "$WORK/e2epy" >/dev/null 2>&1 || _e2e_ok=0
+        docker build -t e2e-conda-test -f "$WORK/e2econda/Dockerfile" "$WORK/e2econda" >/dev/null 2>&1 || _e2e_ok=0
+        docker build -t e2e-deno-test -f "$WORK/e2edeno/Dockerfile" "$WORK/e2edeno" >/dev/null 2>&1 || _e2e_ok=0
         [ "$(docker run --rm e2e-go-test 2>/dev/null)" = "e2e-ok" ] || _e2e_ok=0
         [ "$(docker run --rm e2e-gen-test 2>/dev/null)" = "e2e-ok" ] || _e2e_ok=0
         [ "$(docker run --rm e2e-py-test python -c "import fastapi, uvicorn; print('e2e-ok')" 2>/dev/null)" = "e2e-ok" ] || _e2e_ok=0

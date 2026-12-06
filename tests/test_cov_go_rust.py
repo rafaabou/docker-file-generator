@@ -3,7 +3,7 @@
 Direct unit tests over detect_go/detect_rust + render_*: exercise the branches
 the legacy-migration suite skips (toolchain overrides, ldflags -X mapping,
 workspaces, vendoring, CGO, release profiles) and assert on the generated
-Dockerfile-1 content, not on implementation trivia.
+Dockerfile content, not on implementation trivia.
 """
 
 from __future__ import annotations

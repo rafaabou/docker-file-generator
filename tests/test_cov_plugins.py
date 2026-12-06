@@ -167,8 +167,8 @@ def test_python_plugin_full_flow(tmp_path: Path) -> None:
     assert "[PASS] Extra directives inserted before ENTRYPOINT" in out
     assert "[PASS] Env passthrough inserted after WORKDIR (all stages)" in out
     assert "[WARN]" in out and "ignores pip.conf" in out
-    assert (tmp_path / "Dockerfile-1").is_file()
-    assert (tmp_path / ".dockerignore-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
+    assert (tmp_path / ".dockerignore").is_file()
     assert (tmp_path / ".dockerignore").is_file()
     assert (tmp_path / "dockerfile.conf").is_file()
     assert result is not None
@@ -186,7 +186,7 @@ def test_python_plugin_detects_and_default_flow(tmp_path: Path) -> None:
 
     out = console(request)
     assert "[WARN] Client shape: no port/health detected - HEALTHCHECK + default VOLUME + drawer setup omitted (PORT=/HEALTH= forces server shape)" in out
-    assert (tmp_path / "Dockerfile-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
     assert result is not None
 
 
@@ -209,7 +209,7 @@ def test_go_plugin_full_flow(tmp_path: Path) -> None:
     assert "[PASS] Extra directives inserted before ENTRYPOINT" in out
     assert "[PASS] Env passthrough inserted after WORKDIR (all stages)" in out
     assert "[PASS] OCI labels:" in out
-    assert (tmp_path / "Dockerfile-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
     assert (tmp_path / "dockerfile.conf").is_file()
     assert result is not None
 
@@ -226,7 +226,7 @@ def test_go_plugin_detects_and_default_flow(tmp_path: Path) -> None:
 
     out = console(request)
     assert "[WARN] Client shape: no port/health detected - HEALTHCHECK + default VOLUME + drawer setup omitted (PORT=/HEALTH= forces server shape)" in out
-    assert (tmp_path / "Dockerfile-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
     assert result is not None
 
 
@@ -250,7 +250,7 @@ def test_java_plugin_full_flow(tmp_path: Path) -> None:
     assert "[PASS] Overrides applied: PORT=8080 HEALTH=/health" in out
     assert "[PASS] Private registry: settings.xml via BuildKit secret (not in image)" in out
     assert "[PASS] Env passthrough inserted after WORKDIR (all stages)" in out
-    assert (tmp_path / "Dockerfile-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
     assert (tmp_path / "dockerfile.conf").is_file()
     assert result is not None
 
@@ -267,7 +267,7 @@ def test_java_plugin_detects_and_default_flow(tmp_path: Path) -> None:
 
     out = console(request)
     assert "[WARN] Client shape: no port/health detected - HEALTHCHECK + default VOLUME + drawer setup omitted (PORT=/HEALTH= forces server shape)" in out
-    assert (tmp_path / "Dockerfile-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
     assert result is not None
 
 
@@ -285,7 +285,7 @@ def test_ruby_plugin_full_flow(tmp_path: Path) -> None:
     out = console(request)
     assert "[PASS] Ruby image: ruby:3.3-alpine (from version file)" in out
     assert "[PASS] Overrides applied: PORT=3000 HEALTH=/health" in out
-    assert (tmp_path / "Dockerfile-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
     assert (tmp_path / "dockerfile.conf").is_file()
     assert result is not None
 
@@ -302,7 +302,7 @@ def test_ruby_plugin_detects_and_default_flow(tmp_path: Path) -> None:
 
     out = console(request)
     assert "[WARN] Client shape: no port/health detected - HEALTHCHECK + default VOLUME + drawer setup omitted (PORT=/HEALTH= forces server shape)" in out
-    assert (tmp_path / "Dockerfile-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
     assert result is not None
 
 
@@ -318,7 +318,7 @@ def test_csharp_plugin_full_flow(tmp_path: Path) -> None:
     out = console(request)
     assert "[PASS] .NET major: 9 (from global.json)" in out
     assert "[PASS] Overrides applied: PORT=5000 HEALTH=/health" in out
-    assert (tmp_path / "Dockerfile-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
     assert (tmp_path / "dockerfile.conf").is_file()
     assert result is not None
 
@@ -334,7 +334,7 @@ def test_csharp_plugin_detects_and_default_flow(tmp_path: Path) -> None:
 
     out = console(request)
     assert "[WARN] Client shape: no port/health detected - HEALTHCHECK + default VOLUME + drawer setup omitted (PORT=/HEALTH= forces server shape)" in out
-    assert (tmp_path / "Dockerfile-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
     assert result is not None
 
 
@@ -350,7 +350,7 @@ def test_php_plugin_full_flow(tmp_path: Path) -> None:
     out = console(request)
     assert "[PASS] PHP image: php:8.3-fpm-alpine (from composer.json)" in out
     assert "[PASS] Overrides applied: PORT=8000 HEALTH=/health" in out
-    assert (tmp_path / "Dockerfile-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
     assert (tmp_path / "dockerfile.conf").is_file()
     assert result is not None
 
@@ -366,7 +366,7 @@ def test_php_plugin_detects_and_default_flow(tmp_path: Path) -> None:
 
     out = console(request)
     assert "[WARN] Client shape: no port/health detected - HEALTHCHECK + default VOLUME + drawer setup omitted (PORT=/HEALTH= forces server shape)" in out
-    assert (tmp_path / "Dockerfile-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
     assert result is not None
 
 
@@ -386,7 +386,7 @@ def test_node_plugin_server_full_flow(tmp_path: Path) -> None:
     assert "[PASS] Extra lines inserted before USER" in out
     assert "[PASS] Stopsignal inserted before ENTRYPOINT" in out
     assert "[PASS] Extra directives inserted before ENTRYPOINT" in out
-    assert (tmp_path / "Dockerfile-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
     assert (tmp_path / "dockerfile.conf").is_file()
     assert result is not None
 
@@ -403,7 +403,7 @@ def test_node_plugin_server_detects_and_default_flow(tmp_path: Path) -> None:
 
     out = console(request)
     assert "[WARN] Client shape: no port/health detected - HEALTHCHECK + default VOLUME + drawer setup omitted (PORT=/HEALTH= forces server shape)" in out
-    assert (tmp_path / "Dockerfile-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
     assert result is not None
 
 
@@ -418,7 +418,7 @@ def test_node_plugin_spa_full_flow(tmp_path: Path) -> None:
     assert "[PASS] Framework: vite-spa (static site -> nginx, not a Node server)" in out
     assert "[PASS] Overrides applied: PORT=8080 HEALTH=/" in out
     assert "[WARN] No ENTRYPOINT line found - OCI labels skipped" in out
-    assert (tmp_path / "Dockerfile-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
     assert (tmp_path / "dockerfile.conf").is_file()
     assert result is not None
 
@@ -432,7 +432,7 @@ def test_node_plugin_spa_default_flow(tmp_path: Path) -> None:
 
     out = console(request)
     assert "[PASS] Framework: vite-spa (static site -> nginx, not a Node server)" in out
-    assert (tmp_path / "Dockerfile-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
     assert result is not None
 
 
@@ -453,7 +453,7 @@ def test_kotlin_plugin_detects_and_default_flow(tmp_path: Path) -> None:
     out = console(request)
     assert "[PASS] Java major: 17 (from .java-version)" in out
     assert "[PASS] Overrides applied: PORT=8080 HEALTH=/health" in out
-    assert (tmp_path / "Dockerfile-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
     assert result is not None
 
     request_client = make_request(tmp_path)
@@ -475,7 +475,7 @@ def test_swift_plugin_full_flow(tmp_path: Path) -> None:
     out = console(request)
     assert "[PASS] Swift image: swift:6.0-amazonlinux2 (from swift-tools-version)" in out
     assert "[PASS] Overrides applied: PORT=8080 HEALTH=/health" in out
-    assert (tmp_path / "Dockerfile-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
     assert (tmp_path / "dockerfile.conf").is_file()
     assert result is not None
 
@@ -493,7 +493,7 @@ def test_scala_plugin_happy_path(tmp_path: Path) -> None:
     out = console(request)
     assert "[PASS] Health grace: 60s (JVM)" in out
     assert "[PASS] Overrides applied: PORT=9000 HEALTH=/health" in out
-    assert (tmp_path / "Dockerfile-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
     assert result is not None
 
 
@@ -529,7 +529,7 @@ def test_elixir_plugin_full_flow(tmp_path: Path) -> None:
     out = console(request)
     assert "[PASS] Elixir image: elixir:1.16-alpine (from .tool-versions)" in out
     assert "[PASS] Overrides applied: PORT=4000 HEALTH=/health" in out
-    assert (tmp_path / "Dockerfile-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
     assert (tmp_path / "dockerfile.conf").is_file()
     assert result is not None
 
@@ -548,7 +548,7 @@ def test_clojure_plugin_java_version_branches(tmp_path: Path) -> None:
     assert "[PASS] Java major: 17 (from .java-version)" in out
     assert "[PASS] Clojure JDK: 17 (from version file)" in out
     assert "[PASS] Overrides applied: PORT=3000 HEALTH=/health" in out
-    assert (tmp_path / "Dockerfile-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
     assert (tmp_path / "dockerfile.conf").is_file()
     assert result is not None
 
@@ -576,7 +576,7 @@ def test_haskell_plugin_full_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     out = console(request)
     assert "[PASS] Overrides applied: PORT=8080 HEALTH=/health" in out
     assert "[PASS] GHC image: haskell:9.8 (from HASKELL_IMAGE env)" in out
-    assert (tmp_path / "Dockerfile-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
     assert (tmp_path / "dockerfile.conf").is_file()
     assert result is not None
 
@@ -595,7 +595,7 @@ def test_rust_plugin_full_flow(tmp_path: Path) -> None:
     out = console(request)
     assert "[PASS] Rust image: 1.90-alpine (from rust-toolchain.toml)" in out
     assert "[PASS] Overrides applied: PORT=9000 HEALTH=/health" in out
-    assert (tmp_path / "Dockerfile-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
     assert (tmp_path / "dockerfile.conf").is_file()
     assert result is not None
 
@@ -614,7 +614,7 @@ def test_generic_plugin_detects_and_no_init_flow(tmp_path: Path) -> None:
     out = console(request)
     assert "[PASS] Language detected: generic" in out
     assert "[WARN] Language not detected - using generic fallback." in out
-    assert (tmp_path / "Dockerfile-1").is_file()
+    assert (tmp_path / "Dockerfile").is_file()
     assert result is not None
 
     request_init = make_request(tmp_path, init=True)

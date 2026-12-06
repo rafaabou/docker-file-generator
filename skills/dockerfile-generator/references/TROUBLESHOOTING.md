@@ -145,10 +145,10 @@ If the project legitimately contains multiple apps, run `--all` from the
 monorepo root or generate each app separately. Do not expect one Dockerfile to
 serve two unrelated runtimes.
 
-## `Dockerfile-2` was not generated
+## `Dockerfile.release` was not generated
 
 Not every language/target supports a release or package-registry install. Use
-`Dockerfile-1` if that is sufficient, or pass `--no-dockerfile-2` to make the
+`Dockerfile` if that is sufficient, or pass `--no-dockerfile-2` to make the
 intent explicit. Check the generator output for the reason.
 
 ## I need the files that were overwritten
@@ -172,7 +172,7 @@ bash scripts/generate.sh --project ~/src/app --no-clobber
 
 ## `--check` exits 2
 
-Exit `2` means there is no `Dockerfile-1` baseline yet. Generate once without
+Exit `2` means there is no `Dockerfile` baseline yet. Generate once without
 `--check`, review the file, then rerun:
 
 ```bash
@@ -182,12 +182,12 @@ bash scripts/generate.sh --project ~/src/app --check
 
 ## `--check` reports drift
 
-The existing `Dockerfile-1` no longer matches current detection. Review the
+The existing `Dockerfile` no longer matches current detection. Review the
 difference, then either regenerate or keep the hand-written file and document
 why. `--check` compares selected instruction groups (`FROM`, `EXPOSE`,
 `HEALTHCHECK`, `ENTRYPOINT`, `CMD`, `USER`, `STOPSIGNAL`, `LABEL`, `VOLUME`,
-`ARG`, `ENV`, `RUN`), OCI `LABEL` continuation lines, `.dockerignore-1`, and any
-existing `Dockerfile-2` / `.dockerignore-2`. It ignores `COPY`, `WORKDIR`, and
+`ARG`, `ENV`, `RUN`), OCI `LABEL` continuation lines, `.dockerignore`, and any
+existing `Dockerfile.release` / `Dockerfile.release.dockerignore`. It ignores `COPY`, `WORKDIR`, and
 comments, so use `git diff` for a full review. It is a detection consistency
 check, not a lint.
 
@@ -199,7 +199,7 @@ This avoids ambiguous ownership of a monorepo-level Compose file.
 ## `--dry-run and --check cannot be used together`
 
 They have different purposes. Use `--dry-run` to preview generation and
-`--check` to verify an existing `Dockerfile-1`.
+`--check` to verify an existing `Dockerfile`.
 
 ## The path contains spaces
 

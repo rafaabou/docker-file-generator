@@ -3,7 +3,7 @@
 This is the migration gate for sections 4 and 5. It walks a corpus of real
 fixture projects (captured from run-all.sh), renders each one through the
 Python plugin and through bash-renderer/create-dockerfile-legacy.sh, and compares
-Dockerfile-1, .dockerignore-1 and the console output byte for byte.
+Dockerfile, .dockerignore and the console output byte for byte.
 
     python3 tests/parity_corpus.py --corpus /tmp/fixtures/all
     python3 tests/parity_corpus.py --corpus /tmp/fixtures/all --language node
@@ -30,7 +30,7 @@ sys.path.insert(0, str(ROOT))
 from docker_file_generator.plugins.languages import GenerateRequest, Unsupported, plugin_for  # noqa: E402
 from docker_file_generator.routing import route  # noqa: E402
 
-COMPARED = ("Dockerfile-1", ".dockerignore-1")
+COMPARED = ("Dockerfile", ".dockerignore")
 
 
 def detect_language(root: Path) -> str:
@@ -142,9 +142,9 @@ def check_fixture(source: Path, workdir: Path, compare_console: bool, language: 
     if legacy_rc != 0:
         return "SKIP", [f"legacy exited {legacy_rc} (fixture is an error case)"]
     if not legacy_files:
-        return "SKIP", ["legacy produced no Dockerfile-1"]
+        return "SKIP", ["legacy produced no Dockerfile"]
     if not plugin_files:
-        return "FAIL", ["plugin produced no Dockerfile-1"]
+        return "FAIL", ["plugin produced no Dockerfile"]
 
     problems = []
     for name in COMPARED:

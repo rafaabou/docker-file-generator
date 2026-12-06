@@ -96,13 +96,13 @@
     },
     {
       "affects": [
-        "Dockerfile-2"
+        "Dockerfile.release"
       ],
       "condition": "global config value from defaults.yaml",
-      "explanation": "Optional Dockerfile-2 checksum URL template.",
+      "explanation": "Optional Dockerfile.release checksum URL template.",
       "key": "release_assets.asset_sha_url",
       "redacted": false,
-      "result": "release_assets.asset_sha_url affects Dockerfile-2",
+      "result": "release_assets.asset_sha_url affects Dockerfile.release",
       "source": "global config",
       "source_line": 131,
       "source_path": "config/defaults.yaml",

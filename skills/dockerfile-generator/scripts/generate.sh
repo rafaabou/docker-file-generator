@@ -47,11 +47,11 @@ Skill options:
 
 Generator options (forwarded):
   --dry-run                Detect and print without writing files
-  --no-dockerfile-2        Write only Dockerfile-1
+  --no-dockerfile-2        Write only Dockerfile
   --fast                   Skip Docker build and hadolint checks
   --compose                Also write compose.yaml
-  --all                    Monorepo: one Dockerfile-1 per app
-  --check                  Verify Dockerfile-1 matches detection
+  --all                    Monorepo: one Dockerfile per app
+  --check                  Verify Dockerfile matches detection
   --init                   Write a starter dockerfile.conf
   --config FILE            Use a specific configuration file
   --no-config              Ignore all configuration files
@@ -70,7 +70,7 @@ Examples:
 Notes:
   * --all cannot be combined with --compose.
   * --dry-run and --check cannot be combined.
-  * --no-dockerfile-2 is the fastest path for Dockerfile-1-only work.
+  * --no-dockerfile-2 is the fastest path for Dockerfile-only work.
   * Existing generated files are copied to a per-project state directory before
     they are overwritten. Use --no-backup to skip that safety copy.
   * --no-clobber turns overwrite into a hard error instead.
@@ -327,18 +327,18 @@ collect_output_files() {
 
     if has_passthrough_flag --all; then
         for file in \
-            "$PROJECT"/*Dockerfile-1 \
-            "$PROJECT"/*Dockerfile-2 \
-            "$PROJECT"/*.dockerignore-1 \
-            "$PROJECT"/*.dockerignore-2 \
-            "$PROJECT"/.dockerignore-1 \
-            "$PROJECT"/.dockerignore-2; do
+            "$PROJECT"/*Dockerfile \
+            "$PROJECT"/*Dockerfile.release \
+            "$PROJECT"/*.dockerignore \
+            "$PROJECT"/*Dockerfile.release.dockerignore \
+            "$PROJECT"/.dockerignore \
+            "$PROJECT"/Dockerfile.release.dockerignore; do
             if [ -f "$file" ]; then
                 OUTPUT_FILES+=("$file")
             fi
         done
     else
-        for file in Dockerfile-1 Dockerfile-2 .dockerignore .dockerignore-1 .dockerignore-2 compose.yaml; do
+        for file in Dockerfile Dockerfile.release .dockerignore .dockerignore Dockerfile.release.dockerignore compose.yaml; do
             if [ -f "$PROJECT/$file" ]; then
                 OUTPUT_FILES+=("$PROJECT/$file")
             fi
@@ -417,7 +417,7 @@ if [ "$rc" -eq 0 ]; then
     echo "[dockerfile-generator] PASS (exit 0)"
 else
     if [ "$rc" -eq 2 ] && has_passthrough_flag --check; then
-        echo "[dockerfile-generator] CHECK: no Dockerfile-1 baseline; run once without --check first." >&2
+        echo "[dockerfile-generator] CHECK: no Dockerfile baseline; run once without --check first." >&2
     fi
     echo "[dockerfile-generator] FAIL (exit $rc)" >&2
 fi

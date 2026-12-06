@@ -51,8 +51,8 @@ def legacy_facts(output: str) -> dict[str, str]:
 
 
 def dockerfile_lines(root: Path) -> list[str]:
-    dockerfile = root / "Dockerfile-1"
-    assert dockerfile.is_file(), "legacy renderer wrote no Dockerfile-1"
+    dockerfile = root / "Dockerfile"
+    assert dockerfile.is_file(), "legacy renderer wrote no Dockerfile"
     return [line for line in dockerfile.read_text(encoding="utf-8").splitlines() if line.startswith(("EXPOSE", "VOLUME", "CMD"))]
 
 

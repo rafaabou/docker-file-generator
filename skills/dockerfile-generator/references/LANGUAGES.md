@@ -26,12 +26,12 @@ writing.
 
 ## Output variants
 
-- `Dockerfile-1` builds from project source. It is available for all 15
+- `Dockerfile` builds from project source. It is available for all 15
   targets and is the primary output.
-- `Dockerfile-2` installs from a package or release registry where the target
+- `Dockerfile.release` installs from a package or release registry where the target
   supports it. It is not universal. Use `--no-dockerfile-2` when only
-  Dockerfile-1 is needed.
-- `.dockerignore` / `.dockerignore-1` / `.dockerignore-2` keep build contexts
+  Dockerfile is needed.
+- `.dockerignore` / `.dockerignore` / `Dockerfile.release.dockerignore` keep build contexts
   small and exclude common local artifacts.
 - `compose.yaml` is written only with `--compose`; it includes the app and
   detected backing services with health-gated dependencies.
@@ -40,13 +40,13 @@ In monorepo mode (`--all`), each output is prefixed with the application
 directory name:
 
 ```text
-frontend.Dockerfile-1
-frontend.dockerignore-1
-backend.Dockerfile-1
-backend.dockerignore-1
+frontend.Dockerfile
+frontend.dockerignore
+backend.Dockerfile
+backend.dockerignore
 ```
 
-Build one with `docker build -f frontend.Dockerfile-1 -t frontend:1 .`.
+Build one with `docker build -f frontend.Dockerfile -t frontend:1 .`.
 
 All targets except PHP normally produce at least two `FROM` stages. PHP uses a
 single PHP-FPM/nginx runtime image under supervisord.

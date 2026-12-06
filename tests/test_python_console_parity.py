@@ -21,9 +21,9 @@ from test_python_detection_parity import FIXTURES, write  # noqa: E402
 APP = "from fastapi import FastAPI\n\napp = FastAPI(__name__)\n\n\n@app.route('/health')\ndef h():\n    return 'ok'\n"
 
 
-def legacy_console(root: Path, env: dict[str, str] | None = None) -> str:
+def legacy_console(root: Path, env: dict[str, str] | None = None, *args: str) -> str:
     result = subprocess.run(
-        ["bash", str(LEGACY), "--no-dockerfile-2", "--fast"],
+        ["bash", str(LEGACY), "--no-dockerfile-2", "--fast", *args],
         cwd=root,
         env=env,
         stdin=subprocess.DEVNULL,
@@ -57,7 +57,7 @@ def test_console_matches_legacy(tmp_path, name):
         write(root, relative, text)
 
     bash = legacy_console(root)
-    for generated in ("Dockerfile-1", ".dockerignore-1", ".dockerignore"):
+    for generated in ("Dockerfile", ".dockerignore", ".dockerignore"):
         (root / generated).unlink(missing_ok=True)
     python = plugin_console(root)
     assert python == bash, first_difference(bash, python)
@@ -70,7 +70,7 @@ def test_console_matches_legacy_with_env_names(tmp_path):
     write(root, "main.py", "import os\n\nfrom fastapi import FastAPI\n\napp = FastAPI(__name__)\nMODE = os.getenv('APP_MODE')\nTOKEN = os.environ['API_TOKEN']\n")
 
     bash = legacy_console(root)
-    for generated in ("Dockerfile-1", ".dockerignore-1", ".dockerignore"):
+    for generated in ("Dockerfile", ".dockerignore", ".dockerignore"):
         (root / generated).unlink(missing_ok=True)
     python = plugin_console(root)
     assert python == bash, first_difference(bash, python)
@@ -84,7 +84,7 @@ def test_console_matches_legacy_with_overrides(tmp_path):
     env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "PORT": "9100", "HEALTH": "/ready"}
 
     bash = legacy_console(root, env=env)
-    for generated in ("Dockerfile-1", ".dockerignore-1", ".dockerignore"):
+    for generated in ("Dockerfile", ".dockerignore", ".dockerignore"):
         (root / generated).unlink(missing_ok=True)
     python = plugin_console(root, port="9100", health="/ready")
     assert python == bash, first_difference(bash, python)
@@ -97,19 +97,19 @@ def test_console_matches_legacy_with_dockerignore_backup(tmp_path):
     write(root, "main.py", "from flask import Flask\n\napp = Flask(__name__)\n")
     write(root, ".dockerignore", "node_modules\n")
 
-    bash = legacy_console(root)
-    assert "Backed up your .dockerignore to .dockerignore.bak" in bash
-    generated = (root / "Dockerfile-1").read_text(encoding="utf-8")
+    bash = legacy_console(root, None, "--force")
+    assert "Backed up existing .dockerignore to .dockerignore.pre-dfg" in bash
+    generated = (root / "Dockerfile").read_text(encoding="utf-8")
     ignore = (root / ".dockerignore").read_text(encoding="utf-8")
     # Restore the pristine project so the plugin sees the same starting state.
-    for path in ("Dockerfile-1", ".dockerignore-1", ".dockerignore", ".dockerignore.bak"):
+    for path in ("Dockerfile", ".dockerignore", ".dockerignore.pre-dfg"):
         (root / path).unlink(missing_ok=True)
     write(root, ".dockerignore", "node_modules\n")
-    python = plugin_console(root)
+    python = plugin_console(root, force=True)
     assert python == bash, first_difference(bash, python)
-    assert (root / "Dockerfile-1").read_text(encoding="utf-8") == generated
+    assert (root / "Dockerfile").read_text(encoding="utf-8") == generated
     assert (root / ".dockerignore").read_text(encoding="utf-8") == ignore
-    assert (root / ".dockerignore.bak").read_text(encoding="utf-8") == "node_modules\n"
+    assert (root / ".dockerignore.pre-dfg").read_text(encoding="utf-8") == "node_modules\n"
 
 
 def test_plugin_refuses_unsupported_modes(tmp_path):
@@ -132,6 +132,6 @@ def test_plugin_dry_run_writes_nothing(tmp_path):
     write(root, "requirements.txt", "flask==3.0.3\ngunicorn==23.0.0\n")
     write(root, "main.py", "from flask import Flask\n\napp = Flask(__name__)\n")
     plugin_console(root, dry_run=True)
-    assert not (root / "Dockerfile-1").exists()
-    assert not (root / ".dockerignore-1").exists()
+    assert not (root / "Dockerfile").exists()
+    assert not (root / ".dockerignore").exists()
     assert not (root / ".dockerignore").exists()

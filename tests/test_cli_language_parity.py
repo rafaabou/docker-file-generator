@@ -2,7 +2,7 @@
 
 The router can report a language plugin long before the CLI used to ask the
 Python-only plugin. These fixtures prove the CLI now selects the plugin the
-router chose, and that Dockerfile-1 / .dockerignore-1 stay byte-identical to
+router chose, and that Dockerfile / .dockerignore stay byte-identical to
 the Bash renderer for all 15 targets.
 """
 
@@ -128,7 +128,7 @@ def test_cli_matches_legacy_for_every_language(tmp_path: Path, language: str):
     cli = run_cli(cli_root)
     assert cli.returncode == 0, cli.stdout + cli.stderr
 
-    for name in ("Dockerfile-1", ".dockerignore-1"):
+    for name in ("Dockerfile", ".dockerignore"):
         assert (cli_root / name).read_text(encoding="utf-8") == (legacy_root / name).read_text(encoding="utf-8"), (language, name)
     assert cli.stdout == legacy.stdout
     assert cli.stderr == legacy.stderr
@@ -149,7 +149,7 @@ def test_cli_init_matches_legacy_for_every_language(tmp_path: Path, language: st
     cli = run_cli(cli_root, "--init")
     assert cli.returncode == 0, cli.stdout + cli.stderr
 
-    for name in ("Dockerfile-1", ".dockerignore-1", "dockerfile.conf"):
+    for name in ("Dockerfile", ".dockerignore", "dockerfile.conf"):
         assert (cli_root / name).read_text(encoding="utf-8") == (legacy_root / name).read_text(encoding="utf-8"), (language, name)
     assert cli.stdout == legacy.stdout
     assert cli.stderr == legacy.stderr
@@ -170,7 +170,7 @@ def test_init_dry_run_writes_nothing_and_matches_console(tmp_path: Path):
     assert cli.returncode == 0, cli.stdout + cli.stderr
 
     for root in (cli_root, legacy_root):
-        for name in ("Dockerfile-1", ".dockerignore-1", "dockerfile.conf"):
+        for name in ("Dockerfile", ".dockerignore", "dockerfile.conf"):
             assert not (root / name).exists(), (root, name)
     assert cli.stdout == legacy.stdout
     assert cli.stderr == legacy.stderr
@@ -192,11 +192,11 @@ def test_wrapper_resolves_relative_target_and_config(tmp_path: Path):
         timeout=300,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "EXPOSE 9191" in (project / "Dockerfile-1").read_text(encoding="utf-8")
+    assert "EXPOSE 9191" in (project / "Dockerfile").read_text(encoding="utf-8")
 
 
 def test_default_wrapper_skips_python_for_dockerfile_2(tmp_path: Path):
-    """The default run owns Dockerfile-2, so it must go straight to Bash.
+    """The default run owns Dockerfile.release, so it must go straight to Bash.
 
     Before the routing fix every default run printed a Python fallback INFO
     line before the Bash renderer produced the same result.
@@ -205,12 +205,12 @@ def test_default_wrapper_skips_python_for_dockerfile_2(tmp_path: Path):
     root.mkdir()
     write_fixture(root, FIXTURES["python"])
     if not shutil.which("git"):
-        pytest.skip("git is required to exercise Dockerfile-2 generation")
+        pytest.skip("git is required to exercise Dockerfile.release generation")
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
     subprocess.run(["git", "remote", "add", "origin", "https://github.com/example/app.git"], cwd=root, check=True)
 
     result = run_wrapper(root)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "[INFO]" not in result.stdout + result.stderr
-    assert (root / "Dockerfile-1").is_file()
-    assert (root / "Dockerfile-2").is_file()
+    assert (root / "Dockerfile").is_file()
+    assert (root / "Dockerfile.release").is_file()

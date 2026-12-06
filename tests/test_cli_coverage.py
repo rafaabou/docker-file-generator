@@ -68,7 +68,7 @@ def test_generate_flags(runner: CliRunner, tmp_path: Path, flags: tuple[str, ...
     result = invoke(runner, "generate", tmp_path, *flags)
     assert result.exit_code == expected, result.output
     if expected == 0 and "--dry-run" not in flags:
-        assert (tmp_path / "Dockerfile-1").is_file() or any(flag in flags for flag in ("--print-config", "--explain", "--validate-config"))
+        assert (tmp_path / "Dockerfile").is_file() or any(flag in flags for flag in ("--print-config", "--explain", "--validate-config"))
 
 
 def test_generate_uses_custom_config_file(runner: CliRunner, tmp_path: Path) -> None:
@@ -87,7 +87,7 @@ def test_generate_environment_escape_hatches(runner: CliRunner, tmp_path: Path, 
     monkeypatch.setenv("EXTRA_DIRECTIVES", "LABEL extra=true")
     result = invoke(runner, "generate", tmp_path, "--no-dockerfile-2", "--fast")
     assert result.exit_code == 0, result.output
-    dockerfile = (tmp_path / "Dockerfile-1").read_text(encoding="utf-8")
+    dockerfile = (tmp_path / "Dockerfile").read_text(encoding="utf-8")
     assert "COPY extra.txt ." in dockerfile
     assert "RUN echo extra" in dockerfile
     assert "LABEL extra=true" in dockerfile
@@ -220,7 +220,7 @@ def test_generate_project_overrides_reach_request(runner: CliRunner, tmp_path: P
     write(tmp_path, "dockerfile.yaml", "images:\n  python: 'python:3.11-alpine'\nbacking_services:\n  postgres:\n    image: 'postgres:17-alpine'\n")
     result = invoke(runner, "generate", tmp_path, "--no-dockerfile-2", "--fast")
     assert result.exit_code == 0, result.output
-    assert "python:3.11-alpine" in (tmp_path / "Dockerfile-1").read_text(encoding="utf-8")
+    assert "python:3.11-alpine" in (tmp_path / "Dockerfile").read_text(encoding="utf-8")
 
 
 def test_main_and_module_entrypoint(monkeypatch: pytest.MonkeyPatch) -> None:

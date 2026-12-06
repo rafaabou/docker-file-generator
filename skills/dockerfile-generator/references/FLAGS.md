@@ -25,13 +25,13 @@ bash scripts/generate.sh --upstream-help
 
 | Flag | Writes | Notes |
 | --- | --- | --- |
-| *(none)* | `Dockerfile-1`, `Dockerfile-2` where supported, `.dockerignore*` | Full default run. May invoke Docker/hadolint verification. |
+| *(none)* | `Dockerfile`, `Dockerfile.release` where supported, `.dockerignore*` | Full default run. May invoke Docker/hadolint verification. |
 | `--dry-run` | Nothing | Detect and print. Use before touching an existing project. |
-| `--no-dockerfile-2` | `Dockerfile-1` + `.dockerignore` | Selects the Python plugin for all 15 targets. Best path for config/YAML features. |
+| `--no-dockerfile-2` | `Dockerfile` + `.dockerignore` | Selects the Python plugin for all 15 targets. Best path for config/YAML features. |
 | `--fast` | Same as selected mode | Skips Docker build and hadolint checks. |
 | `--compose` | Also `compose.yaml` | App plus detected backing services, with health-gated `depends_on`. |
 | `--all` | One Dockerfile set per app | Monorepo mode. Cannot be combined with `--compose`. |
-| `--check` | Nothing | Verifies `Dockerfile-1` still matches detection. Exit `0` = clean, `1` = drift, `2` = no baseline. Cannot be combined with `--dry-run`. |
+| `--check` | Nothing | Verifies `Dockerfile` still matches detection. Exit `0` = clean, `1` = drift, `2` = no baseline. Cannot be combined with `--dry-run`. |
 | `--init` | `dockerfile.conf` | Writes a starter config from detection. |
 | `--config FILE` | Selected output | Loads a specific Python configuration file instead of `dockerfile.yaml`. |
 | `--no-config` | Selected output | Ignores configuration files and uses registry defaults. |
@@ -59,11 +59,11 @@ do not interpret those YAML-inspection flags. For those modes, use
 When a run will write files, the wrapper collects the existing output paths
 before invoking the generator:
 
-- normal mode: `Dockerfile-1`, `Dockerfile-2`, `.dockerignore`,
-  `.dockerignore-1`, `.dockerignore-2`, `compose.yaml`, and
+- normal mode: `Dockerfile`, `Dockerfile.release`, `.dockerignore`,
+  `.dockerignore`, `Dockerfile.release.dockerignore`, `compose.yaml`, and
   `dockerfile.conf` when `--init` is used
-- `--all` mode: matching `*.Dockerfile-1`, `*.Dockerfile-2`,
-  `*.dockerignore-1`, `*.dockerignore-2`, and root `.dockerignore-*` files
+- `--all` mode: matching `*.Dockerfile`, `*.Dockerfile.release`,
+  `*.dockerignore`, `*Dockerfile.release.dockerignore`, and root `.dockerignore-*` files
 
 It copies them to:
 
@@ -90,13 +90,13 @@ periodically.
 `--all` prefixes each output with the application directory name:
 
 ```text
-frontend.Dockerfile-1
-frontend.dockerignore-1
-backend.Dockerfile-1
-backend.dockerignore-1
+frontend.Dockerfile
+frontend.dockerignore
+backend.Dockerfile
+backend.dockerignore
 ```
 
-Build with `docker build -f frontend.Dockerfile-1 -t frontend:1 .`.
+Build with `docker build -f frontend.Dockerfile -t frontend:1 .`.
 
 ## Configuration precedence
 
@@ -136,8 +136,8 @@ backing_services:
 | `EXTRA_COPY` | Extra `COPY` line(s) for the build. |
 | `EXTRA_RUN` | Extra `RUN` line(s) for the build. |
 | `EXTRA_DIRECTIVES` | Extra allowlisted directives. |
-| `D2_ASSET_URL` | Full release URL template for Dockerfile-2; supports `$TAG` and `$ARCH_SUBSTR`. |
-| `D2_ASSET_SHA_URL` | Checksum URL for Dockerfile-2; first field is the SHA-256. |
+| `D2_ASSET_URL` | Full release URL template for Dockerfile.release; supports `$TAG` and `$ARCH_SUBSTR`. |
+| `D2_ASSET_SHA_URL` | Checksum URL for Dockerfile.release; first field is the SHA-256. |
 | `DFG_WRAPPER` | Internal: set by the wrapper so `--all` re-enters routing. Do not set manually. |
 | `DOCKERFILE_GENERATOR_HOME` | Skill wrapper only: use an upstream checkout instead of `vendor/`. |
 
@@ -160,7 +160,7 @@ SKILL_DIR=/path/to/dockerfile-generator
 # Preview a Python app
 bash "$SKILL_DIR/scripts/generate.sh" --project ~/src/api --dry-run
 
-# Dockerfile-1 only, no Docker checks
+# Dockerfile only, no Docker checks
 bash "$SKILL_DIR/scripts/generate.sh" --project ~/src/api \
   --no-dockerfile-2 --fast
 
@@ -170,7 +170,7 @@ bash "$SKILL_DIR/scripts/generate.sh" --project ~/src/api
 # Compose with backing services
 bash "$SKILL_DIR/scripts/generate.sh" --project ~/src/api --compose
 
-# Verify an existing Dockerfile-1
+# Verify an existing Dockerfile
 bash "$SKILL_DIR/scripts/generate.sh" --project ~/src/api --check
 
 # Refuse to overwrite generated files
@@ -195,16 +195,16 @@ For `--check` specifically:
 | --- | --- |
 | `0` | No drift detected |
 | `1` | Drift detected, or the check could not run |
-| `2` | No `Dockerfile-1` baseline; generate once without `--check` |
+| `2` | No `Dockerfile` baseline; generate once without `--check` |
 
 The wrapper special-cases exit `2` and prints:
 
 ```text
-[dockerfile-generator] CHECK: no Dockerfile-1 baseline; run once without --check first.
+[dockerfile-generator] CHECK: no Dockerfile baseline; run once without --check first.
 ```
 
 `--check` compares only selected instruction groups (`FROM`, `EXPOSE`,
 `HEALTHCHECK`, `ENTRYPOINT`, `CMD`, `USER`, `STOPSIGNAL`, `LABEL`, `VOLUME`,
-`ARG`, `ENV`, `RUN`), OCI `LABEL` continuation lines, `.dockerignore-1`, and any
-existing `Dockerfile-2` / `.dockerignore-2`. It ignores `COPY`, `WORKDIR`, and
+`ARG`, `ENV`, `RUN`), OCI `LABEL` continuation lines, `.dockerignore`, and any
+existing `Dockerfile.release` / `Dockerfile.release.dockerignore`. It ignores `COPY`, `WORKDIR`, and
 comments. Use `git diff`, hadolint, and the project's tests for a full review.

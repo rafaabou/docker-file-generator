@@ -801,10 +801,10 @@ run_target() {
                 cp "$CERTIFY_CONFIG" "$dir/dockerfile.yaml"
             fi
             timeout "$GEN_TIMEOUT" bash "$GENERATOR" --no-dockerfile-2
-        ) > "$dir/generate.log" 2>&1 && [ -s "$dir/Dockerfile-1" ] \
-            && grep -q '^FROM ' "$dir/Dockerfile-1" \
-            && grep -q '^USER ' "$dir/Dockerfile-1" \
-            && grep -q '^EXPOSE ' "$dir/Dockerfile-1"; then
+        ) > "$dir/generate.log" 2>&1 && [ -s "$dir/Dockerfile" ] \
+            && grep -q '^FROM ' "$dir/Dockerfile" \
+            && grep -q '^USER ' "$dir/Dockerfile" \
+            && grep -q '^EXPOSE ' "$dir/Dockerfile"; then
             GEN_RESULT[$index]=PASS
         else
             GEN_RESULT[$index]=FAIL
@@ -814,7 +814,7 @@ run_target() {
     fi
 
     if [ "$failed" -eq 0 ]; then
-        if timeout "$BUILD_TIMEOUT" docker build "${BUILD_FLAGS[@]}" -t "$image" -f "$dir/Dockerfile-1" "$dir" > "$dir/build.log" 2>&1; then
+        if timeout "$BUILD_TIMEOUT" docker build "${BUILD_FLAGS[@]}" -t "$image" -f "$dir/Dockerfile" "$dir" > "$dir/build.log" 2>&1; then
             BUILD_RESULT[$index]=PASS
         else
             BUILD_RESULT[$index]=FAIL

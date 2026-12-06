@@ -26,9 +26,8 @@ npm-debug.log*
 .vscode/
 .idea/
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -54,9 +53,8 @@ npm-debug.log*
 .vscode/
 .idea/
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml

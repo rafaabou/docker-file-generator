@@ -77,7 +77,7 @@ def test_readme_route_example(python_project):
 def test_readme_generate_example(python_project):
     result = cli("generate", str(python_project), "--no-dockerfile-2", "--fast")
     assert result.returncode == 0, result.stderr
-    assert (python_project / "Dockerfile-1").is_file()
+    assert (python_project / "Dockerfile").is_file()
 
 
 def test_guide_validate_example(python_project):
@@ -129,7 +129,7 @@ def test_guide_yaml_config_workflow(python_project):
     assert cli("validate", str(python_project)).returncode == 0
     result = cli("generate", str(python_project), "--no-dockerfile-2", "--fast")
     assert result.returncode == 0, result.stderr
-    text = (python_project / "Dockerfile-1").read_text(encoding="utf-8")
+    text = (python_project / "Dockerfile").read_text(encoding="utf-8")
     assert "EXPOSE 9100" in text
     assert "http://localhost:9100/ready" in text
 
@@ -168,7 +168,7 @@ def test_multi_stage_flag_is_documented_and_works(tmp_path):
     (root / "run.sh").write_text("#!/bin/sh\nexec ./app\n", encoding="utf-8")
     result = wrapper("--no-dockerfile-2", "--fast", "--multi-stage", cwd=root)
     assert result.returncode == 0, result.stdout + result.stderr
-    text = (root / "Dockerfile-1").read_text(encoding="utf-8")
+    text = (root / "Dockerfile").read_text(encoding="utf-8")
     assert " AS builder" in text
     assert " AS runtime" in text
     assert "COPY --from=builder /app /app" in text

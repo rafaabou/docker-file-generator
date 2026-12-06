@@ -25,4 +25,4 @@ EXPECT green + dist zip (Play) / stage dir (packager) / package jar (plain) in t
 
 ## Step 12 — CLEAN.
 ## PLUS: mainClass sanity (`jar tf app.jar | grep YOUR/Main`) + secret-scan
-## (no play secret baked: Dockerfile-1 holds `# ARG <KEY> (secret-like...)`, pass via -e/--build-arg).
+## (no play secret baked: Dockerfile holds `# ARG <KEY> (secret-like...)`, pass via -e/--build-arg).

@@ -1,4 +1,4 @@
-"""Python renderer: Dockerfile-1 and .dockerignore-1 for Python projects.
+"""Python renderer: Dockerfile and .dockerignore for Python projects.
 
 Ported statement by statement from detect_python() in
 bash-renderer/create-dockerfile-legacy.sh plus the shared post-processing that runs
@@ -70,9 +70,8 @@ coverage.xml
 .env.*
 environment.sh
 Dockerfile
-Dockerfile-1
-Dockerfile-2
-.dockerignore-1
+Dockerfile.release
+.dockerignore
 docker-compose*.yml
 docker-compose*.yaml
 compose.yaml
@@ -468,7 +467,7 @@ def _client_shape_rewrite(text: str) -> str:
 
 def _cheat_sheet(options: RenderOptions, env_names: list[str], secret_names: list[str], secret_flags: str, port: str, facts: PythonFacts) -> str:
     tag = options.image_tag or "my-app"
-    build = f"# docker build -t {tag}:1 -f Dockerfile-1"
+    build = f"# docker build -t {tag}:1 -f Dockerfile"
     for name in env_names:
         build += f" --build-arg {name}=..."
     build += secret_flags

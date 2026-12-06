@@ -15,9 +15,9 @@ Devin Desktop, OpenCode, Cline, and Kiro.
 ## What it does
 
 - Detects the language, framework, package manager, port, and health endpoint.
-- Writes a `Dockerfile-1` built from project source (multi-stage for most
+- Writes a `Dockerfile` built from project source (multi-stage for most
   targets).
-- Writes `Dockerfile-2` for release/package-registry installs where supported.
+- Writes `Dockerfile.release` for release/package-registry installs where supported.
 - Writes `.dockerignore` files and optional `compose.yaml`.
 - Supports monorepos with `--all`.
 - Verifies generated output with `--check`.
@@ -195,16 +195,16 @@ SKILL_DIR=/path/to/dockerfile-generator
 # Preview
 bash "$SKILL_DIR/scripts/generate.sh" --dry-run
 
-# Dockerfile-1 only, no Docker/hadolint checks
+# Dockerfile only, no Docker/hadolint checks
 bash "$SKILL_DIR/scripts/generate.sh" --no-dockerfile-2 --fast
 
-# Full output, including Dockerfile-2 where supported
+# Full output, including Dockerfile.release where supported
 bash "$SKILL_DIR/scripts/generate.sh"
 
 # Also write compose.yaml
 bash "$SKILL_DIR/scripts/generate.sh" --compose
 
-# Verify Dockerfile-1 still matches detection
+# Verify Dockerfile still matches detection
 bash "$SKILL_DIR/scripts/generate.sh" --check
 
 # Refuse to overwrite any existing generated file
@@ -220,8 +220,8 @@ It also forwards generator flags such as `--config`, `--explain`,
 
 ### Backups and overwrites
 
-Before a run that writes files, the wrapper copies any existing `Dockerfile-1`,
-`Dockerfile-2`, `.dockerignore*`, and `compose.yaml` to:
+Before a run that writes files, the wrapper copies any existing `Dockerfile`,
+`Dockerfile.release`, `.dockerignore*`, and `compose.yaml` to:
 
 ```text
 ${XDG_STATE_HOME:-$HOME/.local/state}/dockerfile-generator/backups/<project-key>/<timestamp>-<pid>/
@@ -236,15 +236,15 @@ automatically; delete old timestamp directories when they are no longer needed.
 
 `--check` compares selected instruction groups (`FROM`, `EXPOSE`,
 `HEALTHCHECK`, `ENTRYPOINT`, `CMD`, `USER`, `STOPSIGNAL`, `LABEL`, `VOLUME`,
-`ARG`, `ENV`, `RUN`), OCI `LABEL` continuation lines, `.dockerignore-1`, and any
-existing `Dockerfile-2` / `.dockerignore-2`. It ignores `COPY`, `WORKDIR`, and
+`ARG`, `ENV`, `RUN`), OCI `LABEL` continuation lines, `.dockerignore`, and any
+existing `Dockerfile.release` / `Dockerfile.release.dockerignore`. It ignores `COPY`, `WORKDIR`, and
 comments, so it is not a full content diff.
 
 | Exit | Meaning |
 | --- | --- |
 | `0` | No drift detected |
 | `1` | Drift detected, or generation failed |
-| `2` | No `Dockerfile-1` baseline; generate once without `--check` |
+| `2` | No `Dockerfile` baseline; generate once without `--check` |
 
 For a full review, use `git diff`, hadolint, and the project's tests.
 
@@ -253,13 +253,13 @@ For a full review, use `git diff`, hadolint, and the project's tests.
 `--all` writes one prefixed set per application:
 
 ```text
-frontend.Dockerfile-1
-frontend.dockerignore-1
-backend.Dockerfile-1
-backend.dockerignore-1
+frontend.Dockerfile
+frontend.dockerignore
+backend.Dockerfile
+backend.dockerignore
 ```
 
-Build one with `docker build -f frontend.Dockerfile-1 -t frontend:1 .`.
+Build one with `docker build -f frontend.Dockerfile -t frontend:1 .`.
 
 For the upstream `create-dockerfile.sh` help text:
 

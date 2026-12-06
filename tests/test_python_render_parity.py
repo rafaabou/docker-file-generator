@@ -1,4 +1,4 @@
-"""Byte-parity gate: Python renderer vs the Bash renderer for Dockerfile-1.
+"""Byte-parity gate: Python renderer vs the Bash renderer for Dockerfile.
 
 The Bash output is the reference until the Python route is switched on, so
 every fixture must match byte for byte - blank lines, shell substitutions and
@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from docker_file_generator.detection.python_lang import detect_python
+from docker_file_generator.outputs import stamp
 from docker_file_generator.render.python_dockerfile import RenderOptions, build_dockerfile_1
 
 LEGACY = Path(__file__).resolve().parent.parent / "bash-renderer" / "create-dockerfile-legacy.sh"
@@ -30,7 +31,7 @@ def render_python(root: Path, **option_kwargs) -> str:
         vcs_ref="unknown",
         **option_kwargs,
     )
-    return build_dockerfile_1(facts, options, root).dockerfile_1
+    return stamp(build_dockerfile_1(facts, options, root).dockerfile_1)
 
 
 def diff(first: str, second: str) -> str:
@@ -49,7 +50,7 @@ def test_python_renderer_matches_legacy(tmp_path, name):
 
     python = render_python(root)
     run_legacy(root)
-    bash = (root / "Dockerfile-1").read_text(encoding="utf-8")
+    bash = (root / "Dockerfile").read_text(encoding="utf-8")
     assert python == bash, diff(bash, python)
 
 
@@ -62,7 +63,7 @@ def test_renderer_matches_legacy_with_escape_hatches(tmp_path):
 
     python = render_python(root)
     run_legacy(root)
-    bash = (root / "Dockerfile-1").read_text(encoding="utf-8")
+    bash = (root / "Dockerfile").read_text(encoding="utf-8")
     assert python == bash, diff(bash, python)
 
 
@@ -78,7 +79,7 @@ def test_renderer_matches_legacy_with_env_names(tmp_path):
 
     python = render_python(root)
     run_legacy(root)
-    bash = (root / "Dockerfile-1").read_text(encoding="utf-8")
+    bash = (root / "Dockerfile").read_text(encoding="utf-8")
     assert python == bash, diff(bash, python)
     for text in (python, bash):
         assert "# docker run --rm \\" in text
@@ -95,7 +96,7 @@ def test_renderer_matches_legacy_with_pipconf_secret(tmp_path):
 
     python = render_python(root)
     run_legacy(root)
-    bash = (root / "Dockerfile-1").read_text(encoding="utf-8")
+    bash = (root / "Dockerfile").read_text(encoding="utf-8")
     assert python == bash, diff(bash, python)
 
 
@@ -107,9 +108,9 @@ def test_renderer_matches_legacy_djangoignore(tmp_path):
     write(root, ".pypirc", "[pypi]\nrepository = https://user:pass@private.example.com\n")
 
     facts = detect_python(root)
-    python = build_dockerfile_1(facts, RenderOptions(app_title="ignore"), root).dockerignore_1
+    python = stamp(build_dockerfile_1(facts, RenderOptions(app_title="ignore"), root).dockerignore_1)
     run_legacy(root)
-    bash = (root / ".dockerignore-1").read_text(encoding="utf-8")
+    bash = (root / ".dockerignore").read_text(encoding="utf-8")
     assert python == bash, diff(bash, python)
 
 
@@ -122,7 +123,7 @@ def test_renderer_matches_legacy_with_env_overrides(tmp_path):
     environment = {"PORT": "9100", "HEALTH": "/ready", "PATH": "/usr/bin:/bin", "HOME": "/root"}
     facts = detect_python(root)
     options = RenderOptions(port="9100", health="/ready", app_title="overrides", image_tag="overrides")
-    python = build_dockerfile_1(facts, options, root).dockerfile_1
+    python = stamp(build_dockerfile_1(facts, options, root).dockerfile_1)
 
     result = subprocess.run(
         ["bash", str(LEGACY), "--no-dockerfile-2", "--fast"],
@@ -134,7 +135,7 @@ def test_renderer_matches_legacy_with_env_overrides(tmp_path):
         timeout=300,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    bash = (root / "Dockerfile-1").read_text(encoding="utf-8")
+    bash = (root / "Dockerfile").read_text(encoding="utf-8")
 
     assert "EXPOSE 9100" in python and "http://localhost:9100/ready" in python
     assert python == bash, diff(bash, python)

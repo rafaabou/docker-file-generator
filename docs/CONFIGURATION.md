@@ -81,6 +81,6 @@ Dockerfile section it affects.
 | `languages.scala.default_port` | integer | `9000` | - | EXPOSE | Fallback Scala application port. |
 | `languages.spa.default_port` | integer | `3000` | - | EXPOSE | Fallback SPA development server port. |
 | `languages.swift.default_port` | integer | `8080` | - | EXPOSE | Fallback Swift application port. |
-| `release_assets.asset_sha_url` | url | `""` | `D2_ASSET_SHA_URL` | Dockerfile-2 | Optional Dockerfile-2 checksum URL template. |
-| `release_assets.asset_url` | url | `""` | `D2_ASSET_URL` | Dockerfile-2 | Optional Dockerfile-2 asset URL template. |
-| `release_assets.default_release` | string | `"latest"` | - | Dockerfile-2 | Default release selector for generated Dockerfile-2. |
+| `release_assets.asset_sha_url` | url | `""` | `D2_ASSET_SHA_URL` | Dockerfile.release | Optional Dockerfile.release checksum URL template. |
+| `release_assets.asset_url` | url | `""` | `D2_ASSET_URL` | Dockerfile.release | Optional Dockerfile.release asset URL template. |
+| `release_assets.default_release` | string | `"latest"` | - | Dockerfile.release | Default release selector for generated Dockerfile.release. |

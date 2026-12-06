@@ -41,10 +41,8 @@ Thumbs.db
 
 # Docker files
 Dockerfile
-Dockerfile-1
-Dockerfile-2
+Dockerfile.release
 .dockerignore
-.dockerignore-1
 docker-compose*.yml
 
 # Environment (secrets NEVER in image)

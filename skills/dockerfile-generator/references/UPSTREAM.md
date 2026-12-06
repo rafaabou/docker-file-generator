@@ -33,11 +33,11 @@ every run.
 ## Runtime architecture
 
 - `vendor/create-dockerfile.sh` is the compatibility wrapper.
-- For Dockerfile-1-only runs (`--no-dockerfile-2`, without `--compose`,
+- For Dockerfile-only runs (`--no-dockerfile-2`, without `--compose`,
   `--check`, or `--all`), the wrapper asks the Python router which plugin should
   handle the project.
-- All 15 targets have Python plugins for Dockerfile-1.
-- Dockerfile-2, `--compose`, `--check`, `--all`, and `--help` are owned by
+- All 15 targets have Python plugins for Dockerfile.
+- Dockerfile.release, `--compose`, `--check`, `--all`, and `--help` are owned by
   `vendor/bash-renderer/create-dockerfile-legacy.sh`.
 - If Python is missing, the plugin cannot claim the project, or a plugin fails,
   the wrapper falls back to the Bash renderer. Generation should still succeed.
@@ -71,7 +71,7 @@ Do not edit vendored files casually. Keep skill-specific changes in `scripts/`,
 ## Compatibility contract
 
 The Bash renderer is the compatibility baseline. The Python plugins are
-verified against it for Dockerfile-1 output and console text in the upstream
+verified against it for Dockerfile output and console text in the upstream
 repository's parity tests. A migrated language can be rolled back at any time:
 the wrapper sends Bash-owned modes to the legacy renderer without requiring a
 project configuration change.

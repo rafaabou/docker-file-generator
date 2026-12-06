@@ -41,23 +41,23 @@ two versions of the same file:
 
 | Output | How it works | When to use it |
 | --- | --- | --- |
-| `Dockerfile-1` | Multi-stage build from source: install the language toolchain, copy the project, install dependencies and build, then copy only the finished artifact into a small runtime image. | Development, CI, and any project that has not published a package. It works from the repository alone. |
-| `Dockerfile-2` | Installs an already released package from a registry (PyPI, npm, Maven Central, crates.io, …) into a slim runtime image. Source code is not copied or compiled. | Production images where the exact version is published. Smaller and faster, but it depends on that release existing. |
+| `Dockerfile` | Multi-stage build from source: install the language toolchain, copy the project, install dependencies and build, then copy only the finished artifact into a small runtime image. | Development, CI, and any project that has not published a package. It works from the repository alone. |
+| `Dockerfile.release` | Installs an already released package from a registry (PyPI, npm, Maven Central, crates.io, …) into a slim runtime image. Source code is not copied or compiled. | Production images where the exact version is published. Smaller and faster, but it depends on that release existing. |
 
 Both follow the same runtime conventions where the language supports them: a
 non-root `app` user, a declared port, a health check and an explicit startup
-command. The tool writes `Dockerfile-2` only for targets with a reliable
-package registry; the remaining targets receive `Dockerfile-1` only. Matching
+command. The tool writes `Dockerfile.release` only for targets with a reliable
+package registry; the remaining targets receive `Dockerfile` only. Matching
 `.dockerignore` files keep secrets and build caches out of the build context,
 and `--compose` adds a `compose.yaml` for the app plus its backing services.
 
 ```bash
-docker build -f Dockerfile-1 -t myapp:dev .   # from source
-docker build -f Dockerfile-2 -t myapp:prod .  # from a published package
+docker build -f Dockerfile -t myapp:dev .   # from source
+docker build -f Dockerfile.release -t myapp:prod .  # from a published package
 ```
 
-If a project has no published package, use `Dockerfile-1`. Move to
-`Dockerfile-2` when you want a smaller, faster production image and the release
+If a project has no published package, use `Dockerfile`. Move to
+`Dockerfile.release` when you want a smaller, faster production image and the release
 is available.
 
 ## Install the prerequisites
@@ -115,14 +115,14 @@ bash /path/to/docker-file-generator/create-dockerfile.sh . --no-dockerfile-2 --f
 Read what it produced (the Python CLI needs to know where the tool lives):
 
 ```bash
-less Dockerfile-1               # q to quit
+less Dockerfile               # q to quit
 PYTHONPATH=/path/to/docker-file-generator python3 -m docker_file_generator explain defaults.port .
 ```
 
 Build and run the image. Flask uses port `5000` here:
 
 ```bash
-docker build -t first-app:1 -f Dockerfile-1 .
+docker build -t first-app:1 -f Dockerfile .
 docker run --rm -p 5000:5000 first-app:1
 ```
 
@@ -203,7 +203,7 @@ catalog and a verification checklist.
    handle your project. `legacy` means the Bash renderer owns that mode; it is
    a valid result, not a failure.
 3. Check the project's error catalog in the language guide linked above.
-4. If a generated Dockerfile fails to build, run `hadolint Dockerfile-1` and
+4. If a generated Dockerfile fails to build, run `hadolint Dockerfile` and
    read the message; it explains most common mistakes in plain English.
 
 For every command, flag and configuration option, continue with

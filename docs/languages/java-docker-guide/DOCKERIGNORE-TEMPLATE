@@ -19,8 +19,7 @@ out/
 *~
 .DS_Store
 Dockerfile
-Dockerfile-1
-Dockerfile-2
+Dockerfile.release
 .dockerignore*
 compose.yaml
 docker-compose*.yml

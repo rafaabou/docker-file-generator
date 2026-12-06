@@ -342,7 +342,7 @@ def test_apply_secrets_env_block_overrides_health(tmp_path: Path) -> None:
 
 def test_cheat_sheet_and_health_block_helpers() -> None:
     text = cheat_sheet("app", ["DATABASE_URL"], ["API_TOKEN"], " --secret id=composer,src=auth.json", "8080", client_shape=False)
-    assert "# docker build -t app:1 -f Dockerfile-1 --build-arg DATABASE_URL=... --secret id=composer,src=auth.json ." in text
+    assert "# docker build -t app:1 -f Dockerfile --build-arg DATABASE_URL=... --secret id=composer,src=auth.json ." in text
     assert "# docker run --rm \\" in text
     assert "#   -p 8080:8080 \\" in text
     assert "#   app:1" in text
@@ -458,20 +458,20 @@ def test_console_env_lines_variants() -> None:
     assert "[WARN] Credentialed URLs detected: DATABASE_URL - provide them at runtime; no credentials are written to compose.yaml" in lines
 
 
-def test_console_activate_dockerignore(tmp_path: Path) -> None:
-    (tmp_path / ".dockerignore-1").write_text("node_modules\n", encoding="utf-8")
-    assert console.activate_dockerignore(tmp_path, dry_run=True) == ["Activated: .dockerignore (from .dockerignore-1)"]
-    (tmp_path / ".dockerignore").write_text("old\n", encoding="utf-8")
-    lines = console.activate_dockerignore(tmp_path, dry_run=False)
-    assert lines[0] == "Backed up your .dockerignore to .dockerignore.bak"
-    assert lines[-1] == "Activated: .dockerignore (from .dockerignore-1)"
-    assert (tmp_path / ".dockerignore").read_text(encoding="utf-8") == "node_modules\n"
-    assert (tmp_path / ".dockerignore.bak").read_text(encoding="utf-8") == "old\n"
-    (tmp_path / ".dockerignore").write_text("changed\n", encoding="utf-8")
-    (tmp_path / ".dockerignore.bak").write_text("previous\n", encoding="utf-8")
-    lines = console.activate_dockerignore(tmp_path, dry_run=False)
-    assert "[WARN] .dockerignore.bak already exists - your original stays there, not overwritten" in lines
-    assert lines[-1] == "Activated: .dockerignore (from .dockerignore-1)"
+def test_outputs_preflight_and_write(tmp_path: Path) -> None:
+    from docker_file_generator.outputs import OutputCollision, preflight, write_output
+
+    assert preflight(tmp_path, force=False) == []
+    (tmp_path / "Dockerfile").write_text("user\n", encoding="utf-8")
+    with pytest.raises(OutputCollision):
+        preflight(tmp_path, force=False)
+    lines = preflight(tmp_path, force=True)
+    assert lines == ["Backed up existing Dockerfile to Dockerfile.pre-dfg"]
+    assert (tmp_path / "Dockerfile.pre-dfg").read_text(encoding="utf-8") == "user\n"
+    assert write_output(tmp_path / "Dockerfile", "FROM alpine\n") == "Created"
+    assert write_output(tmp_path / "Dockerfile", "FROM alpine\n") == "Unchanged"
+    assert write_output(tmp_path / "Dockerfile", "FROM debian\n") == "Updated"
+    assert preflight(tmp_path, force=False) == []
 
 
 def test_console_summary_lines_raw_and_python() -> None:
@@ -493,7 +493,7 @@ def test_console_summary_lines_raw_and_python() -> None:
 
 def test_console_next_steps_lines() -> None:
     text = "\n".join(console.next_steps_lines("8080", "/health", [], [], "", "", "php"))
-    assert "    docker build -t my-app:1 -f Dockerfile-1 ." in text
+    assert "    docker build -t my-app:1 -f Dockerfile ." in text
     assert "    docker run -d -p 8080:8080 --name my-app my-app:1" in text
     assert "  Verify:  curl -s localhost:8080/health" in text
     assert "  Logs:    docker logs my-app" in text
@@ -503,7 +503,7 @@ def test_console_next_steps_lines() -> None:
     assert "    (detected env names: DATABASE_URL - pass values with --build-arg NAME=value or -e NAME=value)" in text
 
     text = "\n".join(console.next_steps_lines("8080", "/health", [], [], "", ".npmrc auth.json ", "php"))
-    assert "    docker build -t my-app:1 -f Dockerfile-1 ." in text
+    assert "    docker build -t my-app:1 -f Dockerfile ." in text
     assert "    (private registry files used: .npmrc auth.json - never baked into the image)" in text
 
     for framework, expected in (
@@ -537,20 +537,20 @@ def test_console_static_check_lines_docker_and_hadolint_ok(tmp_path: Path, monke
         lambda *args, **kwargs: type("R", (), {"returncode": 0, "stdout": ""})(),
     )
     lines = console.static_check_lines(tmp_path, fast=False)
-    assert "[PASS] docker build --check: Dockerfile-1 OK" in lines
-    assert "[PASS] hadolint: Dockerfile-1 clean (besides accepted rules)" in lines
+    assert "[PASS] docker build --check: Dockerfile OK" in lines
+    assert "[PASS] hadolint: Dockerfile clean (besides accepted rules)" in lines
 
 
 def test_console_static_check_docker_too_old_and_hadolint_findings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}" if name in {"docker", "hadolint"} else None)
 
     def _failing(*args: object, **kwargs: object) -> object:
-        return type("R", (), {"returncode": 1, "stdout": "Dockerfile-1:1 DL9999 custom finding\n"})()
+        return type("R", (), {"returncode": 1, "stdout": "Dockerfile:1 DL9999 custom finding\n"})()
 
     monkeypatch.setattr(console.subprocess, "run", _failing)
     lines = console.static_check_lines(tmp_path, fast=False)
     assert "(docker too old for 'build --check' - skipping static check)" in lines
-    assert "[WARN] hadolint found issues in Dockerfile-1:" in lines
+    assert "[WARN] hadolint found issues in Dockerfile:" in lines
     assert any("DL9999 custom finding" in line for line in lines)
 
 
@@ -565,7 +565,7 @@ def test_console_static_check_docker_buildx_fallback(tmp_path: Path, monkeypatch
 
     monkeypatch.setattr(console.subprocess, "run", _flaky)
     lines = console.static_check_lines(tmp_path, fast=False)
-    assert "[PASS] docker build --check: Dockerfile-1 OK" in lines
+    assert "[PASS] docker build --check: Dockerfile OK" in lines
 
 
 def test_console_static_check_docker_flagged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -579,7 +579,7 @@ def test_console_static_check_docker_flagged(tmp_path: Path, monkeypatch: pytest
 
     monkeypatch.setattr(console.subprocess, "run", _flagged)
     lines = console.static_check_lines(tmp_path, fast=False)
-    assert "[WARN] docker build --check flagged Dockerfile-1 (run it yourself to see why)" in lines
+    assert "[WARN] docker build --check flagged Dockerfile (run it yourself to see why)" in lines
 
 
 def test_console_identity_lines_and_sanitize() -> None:

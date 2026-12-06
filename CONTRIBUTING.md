@@ -24,7 +24,7 @@ the full verification and certification runs.
 | Generation behavior for a language | `docker_file_generator/plugins/`, `detection/`, `render/` | `skills/dockerfile-generator/vendor/` |
 | New or changed configuration option | `docker_file_generator/registry.py`, `config.py` | `docs/CONFIGURATION.md`, `config/defaults.yaml` by hand |
 | CLI flags and routing | `docker_file_generator/cli.py`, `routing.py`, `create-dockerfile.sh` | Generated option tables |
-| Dockerfile-2, Compose, `--all`, `--check` | `bash-renderer/create-dockerfile-legacy.sh` | The wrapper's compatibility behavior |
+| Dockerfile.release, Compose, `--all`, `--check` | `bash-renderer/create-dockerfile-legacy.sh` | The wrapper's compatibility behavior |
 | User documentation | `README.md`, `USER-GUIDE.md`, `docs/GETTING-STARTED.md`, `docs/languages/*-docker-guide/` | `USER-GUIDE.pdf` by hand |
 | Skill packaging | `skills/dockerfile-generator/` (not `vendor/`) | Generated vendor snapshot |
 | CI workflows | `.forgejo/workflows/`, `.github/workflows/` | Generated docs, configuration or vendor snapshots |
@@ -69,7 +69,7 @@ harness prints the retained temporary workspace path.
 ## Adding a language target
 
 1. Register the target and its options in `docker_file_generator/registry.py`.
-2. Add detection and a plugin under `docker_file_generator/`; keep Dockerfile-1
+2. Add detection and a plugin under `docker_file_generator/`; keep Dockerfile
    output byte-identical to the Bash renderer.
 3. Add unit and parity coverage under `tests/`, plus a fixture in
    `tests/bash/`.

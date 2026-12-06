@@ -118,24 +118,6 @@ def env_lines(public: list[str], secret: list[str], localhost: list[str] | None 
     return lines
 
 
-def activate_dockerignore(root: Path, dry_run: bool) -> list[str]:
-    """Copy .dockerignore-1 over .dockerignore, keeping the first backup."""
-    target = root / ".dockerignore"
-    generated = root / ".dockerignore-1"
-    if dry_run:
-        return ["Activated: .dockerignore (from .dockerignore-1)"]
-    lines = []
-    if target.is_file() and target.read_bytes() != generated.read_bytes():
-        if not (root / ".dockerignore.bak").exists():
-            target.replace(root / ".dockerignore.bak")
-            lines.append("Backed up your .dockerignore to .dockerignore.bak")
-        else:
-            lines.append("[WARN] .dockerignore.bak already exists - your original stays there, not overwritten")
-    shutil.copyfile(generated, target)
-    lines.append("Activated: .dockerignore (from .dockerignore-1)")
-    return lines
-
-
 def sanitize_title(value: str) -> str:
     """APP_TITLE rule: only [A-Za-z0-9._-] survives, else my-app."""
     return "".join(char for char in value if char.isalnum() or char in "._-") or "my-app"
@@ -184,14 +166,14 @@ def next_steps_lines(
     compose: bool = False,
     env_created: bool = False,
 ) -> list[str]:
-    lines = [BAR, "NEXT STEPS", BAR, "", "  Dockerfile-1 (build from source):"]
+    lines = [BAR, "NEXT STEPS", BAR, "", "  Dockerfile (build from source):"]
     if registry_notice:
-        lines.append(f"    docker build{secret_flags} -t my-app:1 -f Dockerfile-1 .")
+        lines.append(f"    docker build{secret_flags} -t my-app:1 -f Dockerfile .")
         # Bash echoes "${REGISTRY_NOTICE}- never baked..." and REGISTRY_NOTICE
         # already ends in a space (one per detected file).
         lines.append(f"    (private registry files used: {registry_notice}- never baked into the image)")
     else:
-        lines.append("    docker build -t my-app:1 -f Dockerfile-1 .")
+        lines.append("    docker build -t my-app:1 -f Dockerfile .")
     lines.append(f"    docker run -d -p {port}:{port} --name my-app my-app:1")
     if env_names:
         lines.append(f"    (detected env names: {' '.join(env_names)} - pass values with --build-arg NAME=value or -e NAME=value)")
@@ -226,22 +208,22 @@ def static_check_lines(root: Path, fast: bool) -> list[str]:
         elif subprocess.run(["docker", "buildx", "build", "--check", "--help"], capture_output=True).returncode == 0:
             command = ["docker", "buildx", "build", "--check"]
         if command:
-            result = subprocess.run([*command, "-f", "Dockerfile-1", "."], cwd=root, capture_output=True)
+            result = subprocess.run([*command, "-f", "Dockerfile", "."], cwd=root, capture_output=True)
             if result.returncode == 0:
-                lines.append("[PASS] docker build --check: Dockerfile-1 OK")
+                lines.append("[PASS] docker build --check: Dockerfile OK")
             else:
-                lines.append("[WARN] docker build --check flagged Dockerfile-1 (run it yourself to see why)")
+                lines.append("[WARN] docker build --check flagged Dockerfile (run it yourself to see why)")
         else:
             lines.append("(docker too old for 'build --check' - skipping static check)")
     else:
         lines.append("(docker not found - skipping build check)")
     if shutil.which("hadolint"):
-        result = subprocess.run(["hadolint", "--no-fail", "-f", "gnu", "Dockerfile-1"], cwd=root, capture_output=True, text=True)
+        result = subprocess.run(["hadolint", "--no-fail", "-f", "gnu", "Dockerfile"], cwd=root, capture_output=True, text=True)
         findings = [line for line in result.stdout.splitlines() if not any(rule in line for rule in HADOLINT_FILTER)]
         if not findings:
-            lines.append("[PASS] hadolint: Dockerfile-1 clean (besides accepted rules)")
+            lines.append("[PASS] hadolint: Dockerfile clean (besides accepted rules)")
         else:
-            lines.append("[WARN] hadolint found issues in Dockerfile-1:")
+            lines.append("[WARN] hadolint found issues in Dockerfile:")
             lines.extend(findings[:5])
     else:
         lines.append("(hadolint not found - skipping Dockerfile lint; install: see Host tools above)")

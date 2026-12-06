@@ -2,8 +2,9 @@
 # CREATE-DOCKERFILE.SH — Universal Dockerfile Generator (compatibility wrapper)
 # Supports: Python, Go, Node.js, Rust, Java, Ruby, C#, PHP, Kotlin, Swift, Scala, Elixir, Clojure, Haskell
 # Usage: ./create-dockerfile.sh [DIR] [--dry-run] [--no-dockerfile-2] [--all]
-#        [--init] [--compose] [--fast] [--check] [--multi-stage] [--help]
-# Tests: ./tests/bash/run-all.sh (306 cases); python3 -m pytest tests -q (539 cases, 99% coverage gate)
+#        [--init] [--compose] [--fast] [--check] [--multi-stage]
+#        [--force] [--legacy-names] [--help]
+# Tests: ./tests/bash/run-all.sh (306 cases); python3 -m pytest tests -q (544 cases, 99% coverage gate)
 #
 # This file only routes. The historical Bash renderer moved, unchanged, to
 # bash-renderer/create-dockerfile-legacy.sh and still owns every language that has no
@@ -11,9 +12,9 @@
 # ones users already depend on, because the legacy renderer still runs them.
 #
 # Routing rules:
-#   * Dockerfile-1-only runs (--no-dockerfile-2, no --compose/--check/--all)
+#   * Dockerfile-only runs (--no-dockerfile-2, no --compose/--check/--all)
 #     go to a registered Python plugin when one claims the project
-#   * Dockerfile-2, --compose, --check, --all, --help, and any router problem
+#   * Dockerfile.release, --compose, --check, --all, --help, and any router problem
 #     go straight to the legacy Bash renderer, which still owns those modes
 # The router is advisory: a missing/failing Python must never stop generation.
 set -eu
@@ -205,8 +206,8 @@ router() {
     fi
 }
 
-# Dockerfile-2 is produced by default, and the Python plugins render
-# Dockerfile-1 only. Send every Bash-owned mode straight to the legacy
+# Dockerfile.release is produced by default, and the Python plugins render
+# Dockerfile only. Send every Bash-owned mode straight to the legacy
 # renderer instead of running Python just to fall back to Bash.
 if [ "$NO_DOCKERFILE_2" = "1" ] && [ "$WANT_COMPOSE" = "0" ] && [ "$CHECK_MODE" = "0" ] && [ "$WANT_ALL" = "0" ]; then
     ROUTE="$(router)"
