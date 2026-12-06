@@ -192,4 +192,4 @@ jobs:
           printf 'from flask import Flask\napp = Flask(__name__)\n' > /tmp/svc/app.py
           cd /tmp/svc
           uv run --no-sync --project "$GITHUB_WORKSPACE" python -m docker_file_generator generate . --no-dockerfile-2 --fast
-          test -f Dockerfile-1
+          test -f Dockerfile
